@@ -7,7 +7,7 @@
 | **Item** | **Value** |
 |----|----|
 | Document | Technical specification and reference architecture |
-| Companion document | Request2Process: functional and technical specifications (v0.1) |
+| Companion document | [Request2Process: functional specification](Request2Process%20-%20Functional%20Specification.md) |
 | Version | 0.1 (draft for v-team review) |
 | Date | 15 December 2026 |
 | Author | François-Xavier Kim, Sr Solution Engineer Cloud & AI |
@@ -43,7 +43,7 @@
 
 This document describes how Request2Process is built. It translates the functional specification into a reference architecture, component contracts, data structures, configuration formats and deployment patterns that a Solution Engineer, a Cloud Solution Architect or a partner can reuse at a new customer.
 
-The architecture is deliberately generic. Order to Cash is the reference workstream and the first demonstration, but the same core runs any process that starts with an incoming request and ends with an action in a system of record: a purchase request, a service intervention, a claim, an internal HR or IT request, a citizen request. Everything that changes from one sector, company, region or workstream to another lives in configuration and in pluggable connectors, not in forked code.
+The architecture is deliberately generic. Order to Cash is the reference workstream and the first demonstration, but the same core runs any process that starts with an incoming request and ends with an action in a system of record: a purchase request, a service intervention, a claim, an internal HR or IT request, a citizen request. Everything that changes from one customer, entity, region or business domain to another is captured in a versioned customer profile along seven axes of variation (section 3) and lives in configuration and in pluggable connectors, not in forked code.
 
 In scope: the agent runtime, orchestration, integration layer, data and state, security and governance, deployment topologies, observability and evaluation, and the engineering lifecycle. Out of scope: the internal design of the customer's ERP, CRM or ITSM, and the user interface beyond Microsoft Teams, Outlook, Microsoft 365 Copilot and an optional web portal.
 
@@ -54,7 +54,8 @@ In scope: the agent runtime, orchestration, integration layer, data and state, s
 | One core, many packs | A stable core (orchestration, state, security, observability) plus versioned **domain packs** that describe a workstream: request types, extraction schemas, rules, policies, prompts, templates, evaluation sets |
 | Canonical request model | Every channel and every system maps to a single Request envelope; agents never handle channel- or system-specific formats directly |
 | Capabilities, not systems | Agents call business capabilities (`customer.get`, `inventory.check`, `order.create`); adapters implement them per system (SAP, Dynamics 365, Salesforce, ServiceNow, custom API) |
-| Policy as configuration | Thresholds, autonomy levels, approvers, languages and SLAs are versioned policy files, resolved by scope (global, sector, company, entity, workstream) |
+| Profile, not sector | Each customer is described by a customer profile along seven axes of variation; a sector only supplies a preset of default values |
+| Policy as configuration | Thresholds, autonomy levels, approvers, languages and SLAs are versioned policy files, resolved by scope (global, sector preset, customer profile, company, entity, site, domain) and capped by the autonomy ceiling and the compliance profile |
 | Deterministic first, agentic for exceptions | A workflow skeleton with rules handles the standard path; reasoning models are used where judgement is needed, which keeps cost and latency predictable |
 | System of record stays the master | No durable copy of master data; agents read and write through governed APIs, and the platform keeps only request state and an audit trail |
 | Human in control | Every write above a configurable risk level goes through an approval; every decision is explained and traceable |
@@ -63,38 +64,96 @@ In scope: the agent runtime, orchestration, integration layer, data and state, s
 
 ## 3. Adaptability model
 
-### 3.1 The four axes of variation
+### 3.1 The seven axes of variation
 
-The IP is adapted along four independent axes. Each axis has a defined place in the architecture where it is configured, so that adapting to a new context is an assembly exercise rather than a development project.
+The IP adapts to a customer through seven axes of variation. Each axis answers one discovery question, and the answers form a versioned **customer profile**. A dimension qualifies as an axis only if it passes four tests:
 
-| **Axis** | **Examples** | **What varies** | **Where it is configured** |
+- **Behaviour:** changing its value changes what the platform does at runtime, not only the wording.
+- **Independence:** it can vary without the other axes changing.
+- **Single artefact:** it is configured in exactly one place in the architecture.
+- **Discoverable:** a customer can answer it in a discovery workshop.
+
+| **Axis** | **Discovery question** | **Values** | **What it changes at runtime** | **Where it is configured** |
+|----|----|----|----|----|
+| Process pattern | How does a request of this kind get resolved? | Fulfil, approve, investigate, schedule, inform | Workflow skeleton variant: which core states are used, whether the request ends with a write, which waiting states apply | Workflow template in the core, selected per request type |
+| Business domain | Which process are we automating? | Order to Cash, Procure to Pay, field service, claims, HR, IT, citizen services | Request types, extraction schemas, business rules, specialist agents, required capabilities, templates, evaluation sets | Domain pack |
+| Requester type and trust | Who sends the request? | Employee, business customer, consumer, supplier, citizen, partner agent | Identity verification method, trust level given to the content, allowed reply destinations, tone, data sensitivity | Trust profile in the customer profile, enforced at the gateway and by the intake agent |
+| Intake channel and format | How does the request arrive? | API, EDI, portal form, PDF, spreadsheet, email, chat, voice | Channel connectors, extraction route (parsing, document understanding or model), model tier mix, confidence thresholds, cost per request | Channel connectors and ingestion profile per request type |
+| Autonomy level | What may the agents decide without a human? | Assist, human-in-the-loop, human-on-the-loop, autonomous | Autonomy ceiling; policy thresholds (section 11) operate below it and can never exceed it | Autonomy ceiling in the customer profile, thresholds in the policy set |
+| Compliance regime | Which rules apply to this data and these decisions? | GDPR baseline, health data hosting, public-sector sovereignty, EU AI Act obligations | Region and residency, retention, masking, audit depth, explanation requirements, allowed model deployments, mandatory human decisions | Compliance profile, whose ceilings no policy can loosen |
+| System landscape and integration readiness | Which systems hold the truth, and how can we reach them? | SAP, Dynamics 365, Salesforce, ServiceNow, simulated; API, file, screen-only | How each capability is fulfilled, write mode (direct, draft then release, file drop, executed by a human), latency | Capability bindings and adapters |
+
+**Why sector is not an axis.** Sector fails the behaviour and single-artefact tests. Two companies in the same sector can behave very differently: a distributor receiving EDI orders from large accounts and one receiving free-text emails from small installers need different intake, trust and autonomy settings. Conversely, companies in different sectors can share an identical profile. Each concern that a sector used to carry now sits on the axis that drives it:
+
+- Request types belong to the business domain.
+- Regulatory constraints belong to the compliance regime.
+- Typical systems belong to the system landscape.
+- Vocabulary and the value model belong to the sector preset (section 3.2).
+
+The former "area" dimension is split in the same way: residency goes to the compliance regime; entities, sites and languages become the cross-cutting dimensions described below.
+
+### 3.2 Cross-cutting dimensions and sector presets
+
+Three dimensions apply across all axes rather than forming axes of their own:
+
+| **Dimension** | **What it covers** | **How it applies** |
+|----|----|----|
+| Scope | Group, legal entity, business unit, site | Every policy value is resolved by scope (section 11.4); approvers, thresholds and working hours can differ per entity or site |
+| Locale | Languages, currencies, calendars, time zones | Templates, formats and working hours per scope; language detected per request |
+| Deployment profile | Demo, single company, multi-entity and multi-region, partner-operated | Topology, isolation and stamps (section 13.2); the residency constraints of the compliance regime decide where stamps go |
+
+A **sector preset** is a named set of default axis values, plus a sector vocabulary and value model inputs. It is a starting point for discovery and never a constraint: every value it supplies can be overridden in the customer profile. The contextualisation skill picks the closest preset and pre-fills the profile from the customer's public information and existing systems.
+
+### 3.3 Customer profile
+
+The customer profile records the answers to the seven discovery questions, references the sector preset it started from and pins the versions of the domain packs, compliance profile and bindings it uses. It is versioned in the configuration repository and promoted through the same pipeline as code (section 16). Every request records the profile version it was processed with, next to the policy and pack versions. The configuration formats are given in section 11.2.
+
+Changing an axis value is a profile change. For example, adding EDI as a channel or raising the autonomy ceiling goes through review and re-runs the evaluation sets of the request types it affects (section 15).
+
+### 3.4 Illustrative profiles
+
+The three profiles below use the same core and differ only in configuration.
+
+| **Axis** | **Profile A: electrical distributor** | **Profile B: multi-site internal services** | **Profile C: public body** |
 |----|----|----|----|
-| Sector | Retail and consumer goods, manufacturing, distribution, energy and utilities, services, healthcare, public sector, financial services | Vocabulary, request types, regulatory constraints, typical systems, value model | Sector pack (shared defaults for all companies in the sector) |
-| Workstream | Order to Cash, stock-out and reallocation, Procure to Pay, service request and field intervention, claims and disputes, internal shared services (HR, IT, facilities) | Process steps, specialist agents, extraction schema, business rules, reply templates | Domain pack (one per workstream) |
-| Area | Country, legal entity, business unit, site, language | Languages, currencies, data residency, local approvers, local thresholds, working hours | Policy overrides per scope, regional deployment stamps |
-| Technology landscape | SAP ECC or S/4HANA, Dynamics 365 Finance and Operations or Business Central, Salesforce, ServiceNow, custom or legacy APIs | How a capability is fulfilled | Capability adapters (MCP servers) and binding file |
+| Sector preset | Distribution | None (cross-sector) | Public sector |
+| Process pattern | Fulfil (orders), investigate (stock-outs), inform (status queries) | Fulfil (equipment, access), inform (policy questions) | Approve (applications), inform (status) |
+| Business domain | Order to Cash with the stock-out extension | Internal IT and HR services | Citizen services |
+| Requester type and trust | Business customers verified by address and master data; partner agents over A2A | Employees authenticated with Microsoft Entra ID, on-behalf-of identity | Citizens verified through the public identity provider before any decision; unverified requests receive information only |
+| Intake channel and format | Email with PDF and spreadsheet attachments, EDI | Teams chat, portal form | Portal form with scanned documents, email |
+| Autonomy level | Human-in-the-loop at go-live, human-on-the-loop for compliant orders after shadow mode | Autonomous for low-risk fulfilment, human-in-the-loop for access rights | Assist and human-in-the-loop; legal decisions always taken by a civil servant |
+| Compliance regime | GDPR baseline | GDPR baseline with sensitivity labels on HR data | Public-sector sovereignty; EU AI Act high-risk obligations where the system supports eligibility decisions for public services |
+| System landscape | SAP S/4HANA through APIs, WMS through file exchange | ServiceNow and HRIS through APIs | Case management system with file or screen-only integration |
+| What differs at runtime | Rules-first path for EDI, document understanding for PDFs; direct ERP writes once guardrails pass | No document extraction; user identity propagated to every call; mostly small-tier models | Draft-only writes executed by a human; full explanation stored for every decision; no autonomous refusals |
 
-### 3.2 Core and packs composition
+### 3.5 Core and packs composition
 
-**Diagram 1: How the core, packs, policies and adapters fit together**
+**Diagram 1: How the core, customer profile, packs, policies and adapters fit together**
 
 ```mermaid
 flowchart TB
     subgraph CORE["Request2Process core (shared, versioned)"]
         direction LR
         C1["Channel gateway"]
-        C2["Workflow engine and orchestrator"]
+        C2["Workflow engine and orchestrator<br/>one template per process pattern"]
         C3["Core agents"]
         C4["State, audit and events"]
         C5["Security and governance"]
         C6["Observability and evaluation"]
     end
 
+    subgraph PROFILE["Customer profile (per customer, versioned)"]
+        direction LR
+        SPR["Sector preset<br/>default axis values, vocabulary,<br/>value model inputs"]
+        CPR["Seven axis values<br/>process patterns, domains, requester trust,<br/>intake, autonomy ceiling, compliance, landscape"]
+    end
+
     subgraph PACKS["Configuration layer (per deployment)"]
         direction LR
-        SP["Sector pack<br/>vocabulary, defaults, value model"]
-        DP["Domain pack per workstream<br/>request types, schemas, rules,<br/>specialist agents, templates, evals"]
-        PO["Policy set per scope<br/>thresholds, autonomy, approvers,<br/>languages, SLAs"]
+        DP["Domain packs<br/>request types, schemas, rules,<br/>specialist agents, templates, evals"]
+        TI["Trust and ingestion profiles<br/>identity checks, channels,<br/>extraction route"]
+        CO["Compliance profile<br/>residency, retention,<br/>oversight ceilings"]
+        PO["Policy set per scope<br/>thresholds, approvers,<br/>locale, SLAs"]
         BI["Capability bindings<br/>capability to adapter mapping"]
     end
 
@@ -108,26 +167,30 @@ flowchart TB
         A6["Simulated system for demos"]
     end
 
-    SP --> DP
-    DP --> CORE
-    PO --> CORE
-    BI --> CORE
+    SPR --> CPR
+    CPR --> DP
+    CPR --> TI
+    CPR --> CO
+    CPR --> PO
+    CPR --> BI
+    CO -. "ceilings" .-> PO
+    PACKS --> CORE
     CORE --> ADAPT
 ```
 
-### 3.3 Workstream templates
+### 3.6 Business domain templates
 
-The table below shows how the same core supports different workstreams. Each row corresponds to a domain pack; Order to Cash is the reference pack delivered with the IP, the others are templates to be completed with the relevant Industry Advisor.
+The table below shows how the same core supports different business domains. Each row corresponds to a domain pack; Order to Cash is the reference pack delivered with the IP, the others are templates to be completed with the relevant Industry Advisor. The default process pattern of each domain can be overridden per request type in the customer profile.
 
-| **Workstream pack** | **Typical request** | **Specialist agents added to the core** | **System of record** | **Typical approval trigger** |
-|----|----|----|----|----|
-| Order to Cash (reference) | Purchase order from a customer by email or PDF | Availability and substitution, pricing, discount | ERP sales module | Price variance, credit limit, order value |
-| Stock-out and reallocation | Order line that cannot be served from the reference site | Sourcing and reallocation, split delivery | ERP and WMS | Inter-site transfer, impact on other orders |
-| Procure to Pay | Internal purchase request, supplier query on an invoice | Supplier matching, budget check, three-way match | ERP purchasing and accounts payable | Budget overrun, new supplier, amount |
-| Service request and field intervention | Request for an intervention, collection or maintenance | Eligibility and contract check, scheduling | Field service or ITSM | Out-of-contract service, urgent slot |
-| Claims and disputes | Delivery claim, price dispute, warranty claim | Evidence analysis, entitlement, credit note proposal | ERP, CRM or claims system | Credit note amount, repeated claimant |
-| Internal shared services | HR, IT or facilities request from an employee | Policy lookup, entitlement, fulfilment | HRIS, ITSM, facilities system | Sensitive data, exception to policy |
-| Public sector citizen request | Request or application from a citizen or company | Eligibility, document completeness | Case management system | Legal decision, missing evidence |
+| **Domain pack** | **Default process pattern** | **Typical request** | **Specialist agents added to the core** | **System of record** | **Typical approval trigger** |
+|----|----|----|----|----|----|
+| Order to Cash (reference) | Fulfil | Purchase order from a customer by email or PDF | Availability and substitution, pricing, discount | ERP sales module | Price variance, credit limit, order value |
+| Stock-out and reallocation | Investigate | Order line that cannot be served from the reference site | Sourcing and reallocation, split delivery | ERP and WMS | Inter-site transfer, impact on other orders |
+| Procure to Pay | Approve | Internal purchase request, supplier query on an invoice | Supplier matching, budget check, three-way match | ERP purchasing and accounts payable | Budget overrun, new supplier, amount |
+| Service request and field intervention | Schedule | Request for an intervention, collection or maintenance | Eligibility and contract check, scheduling | Field service or ITSM | Out-of-contract service, urgent slot |
+| Claims and disputes | Investigate | Delivery claim, price dispute, warranty claim | Evidence analysis, entitlement, credit note proposal | ERP, CRM or claims system | Credit note amount, repeated claimant |
+| Internal shared services | Fulfil or inform | HR, IT or facilities request from an employee | Policy lookup, entitlement, fulfilment | HRIS, ITSM, facilities system | Sensitive data, exception to policy |
+| Public sector citizen request | Approve | Request or application from a citizen or company | Eligibility, document completeness | Case management system | Legal decision, missing evidence |
 
 ## 4. System context
 
@@ -321,7 +384,7 @@ Every agent, core or specialist, is described by a manifest stored in the pack. 
 # packs/order-to-cash/agents/availability-substitution.agent.yaml
 id: availability-substitution
 version: 1.2.0
-owner: supply-ops-agent-owner@contoso.com
+owner: supply-ops-agent-owner@example.com
 purpose: >
   Check availability for each validated line and propose compatible
   substitutes when the requested item cannot be served on time.
@@ -577,7 +640,7 @@ Each capability has a JSON schema for input and output, a declared side effect (
 ### 9.3 Binding example
 
 ```yaml
-# deployments/contoso-fr/bindings.yaml
+# deployments/company-example/bindings.yaml
 capabilities:
   party.resolve:      { adapter: sap-s4,        operation: business_partner_lookup }
   contract.get:       { adapter: sap-s4,        operation: pricing_conditions }
@@ -600,12 +663,14 @@ Every channel produces the same envelope. Pack-specific fields go in `payload`, 
 ```json
 {
   "requestId": "REQ-2026-000123",
-  "tenant": "contoso",
-  "scope": { "sector": "distribution", "company": "contoso-fr", "entity": "FR01", "region": "westeurope" },
-  "workstream": "order-to-cash",
+  "tenant": "tenant-example",
+  "scope": { "company": "company-example", "entity": "FR01", "site": null, "region": "westeurope" },
+  "profileVersion": "company-example@1.0.0",
+  "domain": "order-to-cash",
+  "processPattern": "fulfil",
   "requestType": "sales-order",
   "channel": { "type": "email", "messageId": "AAMk...", "receivedAt": "2026-12-14T08:02:11Z" },
-  "requester": { "address": "buyer@customer.example", "partyId": null, "verified": false },
+  "requester": { "type": "business-customer", "address": "buyer@customer.example", "partyId": null, "verified": false },
   "language": "fr",
   "attachments": [ { "name": "PO-4471.pdf", "blobUri": "raw/REQ-2026-000123/PO-4471.pdf", "contentHash": "sha256:..." } ],
   "payload": { "lines": [], "requestedDate": null, "references": {} },
@@ -631,13 +696,16 @@ erDiagram
     REQUEST ||--o| OUTCOME : "results in"
     REQUEST }o--|| POLICY_VERSION : "evaluated with"
     REQUEST }o--|| PACK_VERSION : "processed by"
+    REQUEST }o--|| PROFILE_VERSION : "configured by"
 
     REQUEST {
         string requestId PK
         string tenant
         string scopeKey
-        string workstream
+        string domain
+        string processPattern
         string requestType
+        string requesterType
         string channel
         string requesterRef
         string state
@@ -707,7 +775,14 @@ erDiagram
     }
     PACK_VERSION {
         string packVersion PK
-        string workstream
+        string domain
+        string hash
+    }
+    PROFILE_VERSION {
+        string profileVersion PK
+        string preset
+        string complianceProfile
+        string autonomyCeiling
         string hash
     }
 ```
@@ -727,14 +802,14 @@ Business events (`RequestReceived`, `ProposalReady`, `ApprovalRequested`, `Reque
 
 ## 11. Configuration model: domain packs and policies
 
-### 11.1 Pack structure
+### 11.1 Configuration structure
 
 ```text
 packs/
   order-to-cash/
     pack.yaml                    # metadata, version, required capabilities
     request-types/
-      sales-order.yaml           # classification hints, extraction schema, workflow variant
+      sales-order.yaml           # classification hints, extraction schema, default process pattern
       order-change.yaml
     schemas/
       sales-order.schema.json
@@ -755,21 +830,105 @@ packs/
       extraction.jsonl
       end-to-end.jsonl
     kpis.yaml                    # KPI definitions and value model inputs
-sectors/
-  distribution.yaml              # vocabulary, default policies, value model defaults
+presets/
+  sectors/
+    distribution.yaml            # default axis values, vocabulary, value model defaults
+    public-sector.yaml
+compliance/
+  gdpr-baseline.yaml             # ceilings and requirements per compliance regime
+  public-sector-sovereign.yaml
+profiles/
+  company-example.profile.yaml   # the seven axis values for one customer
 policies/
   global.yaml
-  contoso/company.yaml
-  contoso/entities/FR01.yaml
+  company-example/company.yaml
+  company-example/entities/FR01.yaml
+deployments/
+  company-example/bindings.yaml
 ```
 
-### 11.2 Pack manifest example
+### 11.2 Customer profile, sector preset and compliance profile
+
+The customer profile is the root of a customer's configuration. It starts from a sector preset, records the value of each axis and references the other artefacts by version.
+
+```yaml
+# profiles/company-example.profile.yaml
+id: company-example
+version: 1.0.0
+preset: sectors/distribution@1.0.0          # defaults, overridden below
+axes:
+  domains: [order-to-cash@1.0.0]            # business domain packs
+  processPatterns:                          # overrides of the pack defaults, per request type
+    order-status-query: inform
+  requesters:                               # requester type and trust
+    - { type: business-customer, verification: address-and-master-data, replyTo: verified-requester }
+    - { type: partner-agent, verification: a2a-signed-identity, replyTo: calling-agent }
+  intake:                                   # channel and format, per channel
+    - { channel: email, formats: [pdf, xlsx, free-text], route: document-understanding }
+    - { channel: edi, formats: [edifact-orders], route: parser }
+  autonomyCeiling: human-on-the-loop        # assist | human-in-the-loop | human-on-the-loop | autonomous
+  compliance: compliance/gdpr-baseline@1.0.0
+  landscape:
+    bindings: deployments/company-example/bindings.yaml
+    readiness: { erp: api, wms: file }      # api | file | screen-only
+crossCutting:
+  policies: policies/company-example/       # scope: group, entities, sites
+  locales: [fr-FR, en-GB, es-ES]
+  deployment: single-company-single-region
+```
+
+A sector preset uses the same axis keys, holds only default values and adds the sector vocabulary and value model inputs:
+
+```yaml
+# presets/sectors/distribution.yaml
+id: distribution
+version: 1.0.0
+defaults:
+  domains: [order-to-cash, stock-out]
+  requesters: [business-customer, supplier]
+  intake: [email, edi, portal-form]
+  autonomyCeiling: human-in-the-loop
+  compliance: compliance/gdpr-baseline
+vocabulary: glossary/distribution.yaml      # units, catalogue codes, EAN conventions
+valueModel: value/distribution.yaml
+```
+
+A compliance profile sets ceilings that no customer profile or policy can loosen, and requirements that always apply. The values below are illustrative:
+
+```yaml
+# compliance/public-sector-sovereign.yaml
+id: public-sector-sovereign
+version: 1.0.0
+ceilings:
+  autonomyCeiling: human-in-the-loop
+  dataResidency: [francecentral]
+  modelDeployments: [data-zone-eu]
+requirements:
+  explanationStoredForEveryDecision: true
+  humanDecisionRequiredFor: [eligibility-refusal, legal-decision]
+  maskInTraces: [national-id, health, bank-account]
+  euAiAct: { riskClass: high, fundamentalRightsAssessment: required }
+```
+
+The autonomy ceiling limits which autonomy levels of the policy (section 11.4) can be reached:
+
+| **Autonomy ceiling** | **Behaviour** | **Policy levels that can be reached** |
+|----|----|----|
+| Assist | Agents prepare the proposal and the draft reply; a human executes every action | Escalation only; writes are created as drafts |
+| Human-in-the-loop | Every write needs an approval | Simple approval, expert approval, escalation |
+| Human-on-the-loop | Writes within the autonomous thresholds run without approval; humans monitor a live queue and can stop or reverse them | All levels |
+| Autonomous | As human-on-the-loop, with sampled review instead of live monitoring | All levels |
+
+The effective ceiling is the stricter of the customer profile and the compliance profile.
+
+### 11.3 Pack manifest example
 
 ```yaml
 # packs/order-to-cash/pack.yaml
 id: order-to-cash
 version: 1.0.0
 description: Sales order intake from email and documents into the ERP
+defaultProcessPattern: fulfil
 requestTypes: [sales-order, order-change, order-status-query]
 requiredCapabilities:
   - party.resolve
@@ -789,13 +948,13 @@ languages: [fr, en, es]
 kpis: kpis.yaml
 ```
 
-### 11.3 Policy example and scope resolution
+### 11.4 Policy example and scope resolution
 
 ```yaml
-# policies/contoso/entities/FR01.yaml
-scope: { company: contoso, entity: FR01 }
-inherits: contoso/company.yaml
-workstreams:
+# policies/company-example/entities/FR01.yaml
+scope: { company: company-example, entity: FR01 }
+inherits: company-example/company.yaml
+domains:
   order-to-cash:
     autonomy:
       autonomous:
@@ -806,46 +965,51 @@ workstreams:
       simpleApproval:
         maxOrderValue: 100000
         maxPriceVariancePct: 3
-        approverGroup: adv-fr01@contoso.com
+        approverGroup: adv-fr01@example.com
       expertApproval:
         triggers: [credit_limit_exceeded, inter_site_transfer, order_value_above_simple]
-        approverGroup: credit-supply-fr01@contoso.com
+        approverGroup: credit-supply-fr01@example.com
     approvalSla: PT4H
     workingHours: { timezone: Europe/Paris, days: Mon-Fri, from: "08:00", to: "18:00" }
     replyLanguage: requester
 ```
 
-Policies are resolved from the most general to the most specific scope; a more specific value overrides a more general one, and every evaluated request records the resolved policy version.
+Policies are resolved from the most general to the most specific scope; a more specific value overrides a more general one. The result is then capped by the effective autonomy ceiling and by the compliance profile, which no scope can loosen. Every evaluated request records the resolved policy version and the profile version.
 
 **Diagram 10: Policy resolution and autonomy decision**
 
 ```mermaid
 flowchart TB
-    G["Global defaults"] --> S["Sector pack defaults"]
-    S --> C["Company policy"]
+    G["Global defaults"] --> S["Sector preset defaults"]
+    S --> PF["Customer profile"]
+    PF --> C["Company policy"]
     C --> E["Entity, region or site policy"]
-    E --> W["Workstream and request type overrides"]
-    W --> RP["Resolved policy, versioned and hashed"]
+    E --> W["Domain and request type overrides"]
+    W --> CAP["Capped by autonomy ceiling<br/>and compliance profile"]
+    CAP --> RP["Resolved policy, versioned and hashed"]
 
     RP --> D1{"Unsafe content or<br/>unknown requester?"}
     D1 -- "yes" --> ESC["Escalate to a human"]
-    D1 -- "no" --> D2{"Hard rule violated?<br/>credit block, legal constraint"}
+    D1 -- "no" --> D0{"Ceiling is assist?"}
+    D0 -- "yes" --> DRAFT["Draft prepared,<br/>human executes"]
+    D0 -- "no" --> D2{"Hard rule violated?<br/>credit block, legal constraint"}
     D2 -- "yes" --> EXP["Expert approval"]
-    D2 -- "no" --> D3{"Within autonomous limits?<br/>value, confidence, variance"}
+    D2 -- "no" --> D3{"Ceiling allows autonomy and<br/>within autonomous limits?"}
     D3 -- "yes" --> AUTO["Autonomous execution"]
     D3 -- "no" --> D4{"Within simple approval limits?"}
     D4 -- "yes" --> SIM["Simple approval"]
     D4 -- "no" --> EXP
 ```
 
-### 11.4 Second example: internal IT and HR service requests
+### 11.5 Second example: internal IT and HR service requests
 
-The same core runs an internal shared-services workstream by swapping the pack and the bindings. No core code changes.
+The same core runs an internal shared-services domain (profile B in section 3.4) by changing the profile, the pack and the bindings. No core code changes. Compared with profile A, the requester becomes an authenticated employee, the intake moves to Teams and portal forms with no document extraction, and the user identity is propagated to every system call.
 
 ```yaml
 # packs/internal-services/pack.yaml
 id: internal-services
 version: 0.1.0
+defaultProcessPattern: fulfil
 requestTypes: [access-request, equipment-request, hr-certificate, policy-question]
 requiredCapabilities: [party.resolve, history.get, ticket.create, ticket.update]
 optionalCapabilities: [budget.check]
@@ -853,7 +1017,18 @@ specialistAgents:
   - agents/policy-entitlement.agent.yaml
 languages: [fr, en]
 ---
-# deployments/contoso-fr/bindings.yaml (extract)
+# profiles/company-example.profile.yaml (extract)
+axes:
+  domains: [internal-services@0.1.0]
+  processPatterns: { policy-question: inform }
+  requesters:
+    - { type: employee, verification: entra-id, identityPropagation: on_behalf_of }
+  intake:
+    - { channel: teams-chat, formats: [free-text], route: model }
+    - { channel: portal-form, formats: [structured], route: parser }
+  autonomyCeiling: autonomous
+---
+# deployments/company-example/bindings.yaml (extract)
 capabilities:
   party.resolve:  { adapter: entra-hris,  operation: employee_lookup }
   ticket.create:  { adapter: servicenow,  operation: incident_or_request_create }
@@ -1123,10 +1298,12 @@ Request2Process/
     sap-s4/  d365-fo/  d365-bc/  salesforce/  servicenow/  custom-rest/  simulated-erp/
   packs/
     order-to-cash/  stock-out/  procure-to-pay/  service-request/  claims/  internal-services/
-  sectors/
+  presets/                   # sector presets: default axis values, vocabulary, value model
+  compliance/                # compliance profiles
+  profiles/                  # customer profiles
   policies/
   deployments/
-    demo/  contoso-fr/
+    demo/  company-example/
   infra/
     bicep/                   # or terraform/: landing zone, stamp, monitoring
   evals/
@@ -1149,14 +1326,14 @@ Request2Process/
 
 | **Step** | **Activity** | **Output** | **Indicative effort** |
 |----|----|----|----|
-| 1 | Select the workstream template and the sector pack closest to the customer | Starting pack and sector defaults | Hours |
+| 1 | Run the seven-question discovery (section 3.1), starting from the closest sector preset | Draft customer profile, selected domain packs and compliance profile | Hours |
 | 2 | List request types and collect 50 to 200 real anonymised examples | Request catalogue, first evaluation set | Days |
 | 3 | Define or adapt the extraction schema per request type | JSON schemas, extraction prompt | Days |
 | 4 | Map required capabilities to the customer's systems; reuse or write adapters | Bindings file, adapters | Days to weeks, depending on systems |
-| 5 | Set policies per scope with the business owners | Policy files, approver groups | Days |
+| 5 | Set policies per scope with the business owners, within the autonomy ceiling and the compliance profile | Policy files, approver groups | Days |
 | 6 | Deploy the demo or POC topology with the simulated adapter, then real adapters | Running environment | Days |
 | 7 | Run offline evaluation, then shadow mode in production | Evaluation report, accepted quality gates | Weeks |
-| 8 | Raise autonomy progressively by request type and threshold | Production with measured touchless rate | Ongoing |
+| 8 | Raise autonomy progressively by request type and threshold, up to the profile's autonomy ceiling | Production with measured touchless rate | Ongoing |
 | 9 | Measure value with the KPI model and the Industry Advisor | Value report for the customer and for the v-team | Ongoing |
 
 The indicative efforts are planning assumptions to be refined after the first deployments.
@@ -1172,6 +1349,7 @@ The indicative efforts are planning assumptions to be refined after the first de
 | ADR-05 | Business Central customers | Native Sales Order Agent; full Request2Process core | Start with the native agent, add the core for stock-out, multi-channel and monitoring | Proposed |
 | ADR-06 | Demo ERP | Simulated SAP; Business Central; both | To decide with the v-team (open question in the functional spec) | Open |
 | ADR-07 | Rules engine | Rules in workflow code; declarative rule files; external engine | Declarative rule files evaluated by the workflow | Proposed |
+| ADR-08 | Unit of customer adaptation | Sector packs; customer profile along axes of variation | Customer profile along seven axes, with sector presets as defaults and compliance ceilings that cannot be loosened (section 3) | Proposed |
 
 Open points: ownership of the repository and of demo maintenance; reuse conditions of the existing Agentic Order to Cash demonstrator code; Industry Advisor validation of the value model and of the workstream templates beyond Order to Cash.
 
@@ -1180,12 +1358,16 @@ Open points: ownership of the repository and of demo maintenance; reuse conditio
 | **Term** | **Meaning** |
 |----|----|
 | Adapter | MCP server that implements capabilities for one system of record |
+| Autonomy ceiling | Upper bound on agent autonomy set in the customer profile and the compliance profile: assist, human-in-the-loop, human-on-the-loop, autonomous |
 | Autonomy level | Degree to which a request can be executed without human approval: autonomous, simple approval, expert approval, escalation |
 | Capability | A business operation exposed as a tool, independent of the system that fulfils it |
-| Domain pack | Versioned configuration of a workstream: request types, schemas, agents, rules, prompts, templates, evaluations |
+| Compliance profile | Versioned set of ceilings and requirements for a compliance regime: residency, retention, masking, mandatory human decisions |
+| Customer profile | Versioned record of a customer's values on the seven axes of variation, with references to its preset, packs, compliance profile and bindings |
+| Domain pack | Versioned configuration of a business domain: request types, schemas, agents, rules, prompts, templates, evaluations |
 | MCP | Model Context Protocol, the standard used to expose tools to agents |
 | Policy | Versioned set of thresholds, approvers and settings resolved by scope |
-| Sector pack | Shared defaults for a sector: vocabulary, policies, value model inputs |
+| Process pattern | How a request is resolved: fulfil, approve, investigate, schedule or inform; selects the workflow template |
+| Sector preset | Default axis values for a sector, plus vocabulary and value model inputs; a starting point that the customer profile can override |
 | Shadow mode | Agents propose and humans decide, to measure quality before granting autonomy |
 | Stamp | One regional deployment of the full runtime and its data |
 | System of record | The business application that holds the authoritative data and transactions (ERP, CRM, ITSM) |
@@ -1194,7 +1376,7 @@ Open points: ownership of the repository and of demo maintenance; reuse conditio
 
 | **#** | **Diagram** | **Section** |
 |----|----|----|
-| 1 | Core, packs, policies and adapters | 3.2 |
+| 1 | Core, customer profile, packs, policies and adapters | 3.5 |
 | 2 | System context | 4 |
 | 3 | Logical layers | 5.1 |
 | 4 | Agent topology | 6.1 |
@@ -1203,7 +1385,7 @@ Open points: ownership of the repository and of demo maintenance; reuse conditio
 | 7 | Human-in-the-loop approval | 8.2 |
 | 8 | Capability-based integration | 9.1 |
 | 9 | Reference data model | 10.2 |
-| 10 | Policy resolution and autonomy decision | 11.3 |
+| 10 | Policy resolution and autonomy decision | 11.4 |
 | 11 | Identity, trust boundaries and controls | 12.1 |
 | 12 | Reference deployment on Azure | 13.1 |
 | 13 | Multi-region, multi-entity topology | 13.2 |
