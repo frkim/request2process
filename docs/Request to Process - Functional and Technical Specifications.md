@@ -1,8 +1,8 @@
 # Request to Process
 
-**Functional and technical specifications for a Repeatable Success IP**
+**Functional and technical specifications for a Repeatable Success demonstrator**
 
-*From Order to Cash to any business request: receive, understand and process a request end to end with a team of governed agents.*
+*From order intake to simulated fulfilment: understand a request, explain the proposed action and show where a human decides.*
 
 | **Item** | **Value** |
 |----|----|
@@ -20,18 +20,18 @@
 - [3. Objectives and scope](#3-objectives-and-scope)
   - [3.1 Objectives](#31-objectives)
   - [3.2 In scope](#32-in-scope)
-  - [3.3 Out of scope (version 1)](#33-out-of-scope-version-1)
+  - [3.3 Out of scope](#33-out-of-scope)
   - [3.4 Guiding principles](#34-guiding-principles)
 - [4. Actors and personas](#4-actors-and-personas)
 - [5. Use cases and business variants](#5-use-cases-and-business-variants)
 - [6. Target end-to-end process](#6-target-end-to-end-process)
 - [7. Functional requirements](#7-functional-requirements)
-- [8. Agent catalogue](#8-agent-catalogue)
+- [8. Agent and workflow responsibilities](#8-agent-and-workflow-responsibilities)
 - [9. Human validation and autonomy levels](#9-human-validation-and-autonomy-levels)
 - [10. Technical architecture](#10-technical-architecture)
   - [10.1 Layered view](#101-layered-view)
   - [10.2 Sequenced technical flow](#102-sequenced-technical-flow)
-  - [10.3 Deployment variants](#103-deployment-variants)
+  - [10.3 Demo execution modes](#103-demo-execution-modes)
 - [11. Reference data model](#11-reference-data-model)
 - [12. Non-functional requirements](#12-non-functional-requirements)
 - [13. Agent security and governance](#13-agent-security-and-governance)
@@ -40,18 +40,18 @@
   - [14.2 Indicative value model](#142-indicative-value-model)
 - [15. Repeatable Success IP packaging](#15-repeatable-success-ip-packaging)
 - [16. Reference demonstration](#16-reference-demonstration)
-- [17. Delivery plan](#17-delivery-plan)
+- [17. Demo acceptance criteria](#17-demo-acceptance-criteria)
 - [18. Risks and mitigations](#18-risks-and-mitigations)
 - [19. Open questions](#19-open-questions)
 - [Appendix: internal sources](#appendix-internal-sources)
 
 ## 1. Summary
 
-Request to Process is an accelerator that turns the handling of an incoming request (order, replenishment request, service request, complaint) into an end-to-end agentic flow. The request arrives by email, attachment, Teams or portal; a team of specialised agents understands it, checks it, builds a processing proposal, has it validated by a human when needed, then executes it in the customer's system of record (ERP, CRM, ITSM) and replies to the requester.
+Request to Process is a self-contained web demonstrator of order intake and stock-out handling. A presenter opens a synthetic request and its attachments in a simulated inbox. AI helps interpret the request and explain options; deterministic application rules validate proposals, route exceptions for in-app review, and execute eligible proposals against a mock ERP. Replies appear only in the demo outbox.
 
-The core of the IP is the Order to Cash scenario, already in production or being deployed at several customers (Rexel, Sonepar, Pernod Ricard). The IP generalises this core into a reusable "Request to Process" model for other industries and includes, as an extension, stock-out management: when a request cannot be fulfilled, a workflow proposes scenarios (substitution, reallocation between warehouses, split delivery) for a human to decide on.
+The core scenario illustrates the order intake and booking portion of Order to Cash. Its stock-out branch shows how substitution, reallocation between warehouses and split delivery can be compared and presented for a human decision.
 
-The architectural principle is simple and differentiating: the system of record remains the source of truth, agents become the system of execution, and employees become the supervisors of decisions. Entering through the customer request (email, Teams) positions Microsoft where the incumbent supply chain vendors (Blue Yonder, Manhattan, o9) are not.
+The mock ERP is the source of truth within the demo. Agents propose rather than execute; only the application can apply validated changes. The demonstrator does not connect to real business systems or communications channels.
 
 ## 2. Background and origin
 
@@ -59,221 +59,215 @@ The Repeatable Success v-team aims to turn isolated wins into packaged accelerat
 
 At the v-team meeting on 14 October 2026, the group selected Order to Cash as the first repeatable success, with an extension towards an "Order/Request to Process" model rather than a standalone supply scenario. The stock-out management scenario on its own was considered exposed to vendors already installed at customers; it is therefore included here as an extension triggered by the customer request.
 
-| **Reference** | **Status** | **What the reference proves** |
+These references describe the v-team's starting point, not dependencies, features or maturity claims for this demonstrator. Confirm external citation rights with the account teams.
+
+| **Reference** | **Status at scoping** | **Relevance** |
 |----|----|----|
 | Rexel | In production | Automated order intake from incoming requests |
 | Sonepar | Major project | Scaling up in professional distribution |
-| Pernod Ricard | First version being deployed | SAP and Copilot context at scale, O2C as priority target |
+| Pernod Ricard | First version being deployed | Order to Cash identified as a priority |
 | L'Oréal | Executive pitch well received | Executive interest, next steps to be confirmed with the ATS |
-| Agentic Order to Cash demonstrator (ISD / GBB EMEA) | Reusable asset | Multi-agent architecture, SAP ECC integration, indicative value model |
+| Agentic Order to Cash demonstrator (ISD / GBB EMEA) | Reference asset | Multi-agent scenario and indicative value model |
 
 ## 3. Objectives and scope
 
 ### 3.1 Objectives
 
-The IP must enable an SE or SSP to present, demonstrate and tailor the scenario for a new customer within a few hours, and an ATS to open the conversation with an executive in one minute. It must reduce request processing time, cut errors and disputes, increase the touchless processing rate and free up time for customer service, order management and operations teams.
+Enable an SE or SSP to run a repeatable demonstration and an ATS to open an executive conversation. Show how assisted intake could reduce manual entry, expose exceptions earlier and support routine processing without human intervention. Customer outcomes are hypotheses, not demonstrated savings or deployment guarantees.
 
 ### 3.2 In scope
 
-- Multichannel request intake: shared mailbox, attachments (PDF, image, Excel), Teams, form or portal, API.
-- Understanding and extraction of information, identification of the requester and their context.
+- Synthetic, pre-seeded requests and attachments in a simulated web inbox, including a representative purchase-order PDF.
+- Understanding and extraction from the seeded inputs; identification of the requester against the synthetic customer master.
 - Business checks: mandatory data, product master data, price and contract, credit, availability.
-- Construction of a processing proposal by specialised agents, including scenarios in case of stock-out.
-- Human validation in Teams or Outlook based on configurable thresholds.
-- Execution in the system of record and reply to the requester.
-- Monitoring: dashboard of requests, exceptions and value KPIs.
+- Explained processing proposals and stock-out alternatives.
+- In-app review based on configurable demo thresholds, with approval, edits or rejection.
+- Order booking against an in-process mock ERP and simulated replies in the same web app.
+- Request status, decisions, basic metrics and logs in the web app, plus a reset to the seeded starting state.
 
-### 3.3 Out of scope (version 1)
+### 3.3 Out of scope
 
-- Replacing the ERP, WMS or a supply chain planning tool.
+- Live intake or delivery channels, real customer data, real business system integration and production deployment.
 - Demand planning and long-term network optimisation (the domain of specialised vendors).
-- Invoicing, collection and cash matching (handled as Order to Cash extensions in version 2).
-- Development of dedicated user interfaces beyond Teams, Outlook and Copilot.
+- Invoicing, collection, cash matching and processing non-order requests beyond classifying and routing them out of scope.
+- Durable hosted data, integration infrastructure and enterprise reporting or governance services.
 
 ### 3.4 Guiding principles
 
 | **Principle** | **In practice** |
 |----|----|
-| Generic but customisable | A common core, variants per industry, a contextualisation skill based on the customer's annual report |
-| Anchored in the platform | Each step showcases a Microsoft building block: M365, Copilot Studio, Foundry, Fabric, Agent 365 |
-| The human decides | AI proposes and explains; high-impact decisions remain subject to validation |
-| The system of record stays the master | No reference data is durably duplicated; agents read and write through governed APIs |
-| Hybrid deterministic and agentic | Rules and workflows for simple cases, agentic reasoning for exceptions, to keep costs under control |
+| Repeatable | Synthetic fixtures and reset make the same business scenarios easy to replay |
+| Minimal hosting | Only Azure Container Apps, Microsoft Foundry and Microsoft Entra ID are cloud dependencies |
+| The human decides | AI proposes and explains; exceptions that require approval cannot proceed without it |
+| Mock ERP is authoritative | Customer, contract, credit, catalogue, stock and order data are held in the app's in-memory store |
+| Deterministic workflow, assisted interpretation | The app owns checks, routing, state transitions and writes; the model interprets and drafts |
 
 ## 4. Actors and personas
 
 | **Persona** | **Role in the process** | **Main expectations** |
 |----|----|----|
-| External requester (customer, distributor, store, site) | Sends the request by email, portal or transcribed phone call | Fast, accurate response, with lead time and alternatives |
+| Simulated requester (customer, distributor, store, site) | Appears as the sender in a seeded request | A clear simulated response with lead time or alternatives |
 | Order management / customer service agent | Supervises, validates exceptions, interacts with the customer | Less data entry, prioritised exceptions, clear explanations |
-| Credit / finance manager | Approves credit limit overruns | Targeted alerts, visibility on risk |
+| Credit / finance manager | Reviews credit exceptions in the demo | Visibility into the credit issue and why booking is blocked or needs an explicit decision |
 | Supply / warehouse manager | Approves reallocations and substitutions | Costed scenarios, impact on other orders |
-| Sales rep / Key Account Manager | Queries the status of blocked requests and orders | Instant answers in Teams or Copilot |
-| IT administrator / agent CoE | Deploys, governs and monitors agents | Inventory, security, costs, traceability |
+| Sales rep / Key Account Manager | Reviews blocked requests and orders in the web demo | Status and reasons for blockers |
+| Demo presenter | Runs, inspects and resets the scenario | Repeatable fixtures and visible outcomes |
 
 ## 5. Use cases and business variants
 
 | **ID** | **Variant** | **Target industry** | **Trigger** | **Expected outcome** |
 |----|----|----|----|----|
-| UC1 | Order to Cash: order intake | Retail, CPG, distribution (Rexel, Sonepar, Point P) | Purchase order by email or PDF | Order created in the ERP, acknowledgement sent to the customer |
-| UC2 | Stock-out and reallocation | Manufacturing, component distribution (Hager, Legrand, Schneider) | Order line not available in the reference warehouse | Proposal for substitution, inter-warehouse transfer or split delivery, validated by a human |
-| UC3 | Service request and route planning | Services, energy, environment (Elis, Suez) | Request for collection, intervention or service | Request qualified, scheduled and confirmed |
-| UC4 | Internal request to a central function | Store networks, multi-site organisations | Request from a site to the central purchasing or services function | Request processed, arbitrated and tracked end to end |
+| UC1 | Order to Cash: order intake | Retail, CPG, distribution | Seeded purchase order in the simulated inbox | Mock order booked once and acknowledgement recorded in the outbox |
+| UC2 | Stock-out and reallocation | Manufacturing, component distribution | Seeded order line unavailable in the requested warehouse | Presenter compares substitution, inter-warehouse transfer or split delivery and approves a validated option, or rejects it |
 
-UC1 is the MVP and the reference demonstration. UC2 is the extension shown in the same demo (the "wow" moment). UC3 and UC4 are variants carried by the contextualisation skill and validated with the Industry Advisors.
+UC1 and UC2 are both shown in the same demo. Service and internal requests are examples of the broader pattern, not additional implemented workflows.
 
 ## 6. Target end-to-end process
 
-1. Intake: the request arrives in a shared mailbox, a Teams channel, a portal or via API; it is time-stamped and recorded as a "Request".
-2. Qualification: an agent classifies the request (order, change, complaint, service request, off-topic) and filters out irrelevant or malicious content.
+1. Intake: the presenter selects a time-stamped synthetic request in the simulated inbox and starts processing.
+2. Qualification: classify the request (order, change, complaint, service request or off-topic). Record why unsupported requests are not processed. Treat message and attachment content as untrusted data.
 3. Extraction: information is extracted from the body and attachments (items, quantities, units, prices, dates, customer references).
-4. Identification and context: the requester is matched against the customer master; their history, contract and terms are loaded.
+4. Identification and context: match the requester's seeded address or customer reference against the mock customer master, not the display name. Load applicable contract and terms.
 5. Checks: mandatory data, reference-to-description match, contract prices, credit exposure, availability.
-6. Processing strategy: the orchestrator calls on specialised agents (substitution, sourcing, discount) and consolidates a single proposal with a confidence level and justification.
-7. Human validation: if the proposal falls outside the guardrails (amount, confidence, price variance, reallocation), an approval card is sent in Teams or Outlook; the human approves, edits in natural language or rejects.
-8. Execution: the order is created or updated in the system of record.
-9. Reply: an email or message is drafted and sent to the requester (confirmation, alternatives, clarification questions).
-10. Tracking and monitoring: statuses, exceptions and KPIs feed a dashboard and a conversational assistant.
+6. Processing strategy: compare feasible alternatives and present a proposal with rationale, confidence and any price, cost or lead-time trade-offs.
+7. Human validation: when rules require it, review the proposal in the web app. Approve, edit or reject it; edits are revalidated and invalidate approval of any previous revision.
+8. Execution: book the order in the mock ERP only after deterministic validation and any required approval of the current proposal.
+9. Reply: draft a confirmation, alternatives or clarification and record it in the simulated outbox. Nothing is sent externally.
+10. Tracking and monitoring: display the request timeline, exceptions, decisions, outcomes and basic metrics in the app.
 
 ## 7. Functional requirements
 
 | **ID** | **Requirement** | **Priority** |
 |----|----|----|
-| FR-01 | Monitor one or more shared mailboxes and Teams channels and create a Request for each incoming message | MVP |
-| FR-02 | Read the message body and PDF, image, Excel and Word attachments | MVP |
-| FR-03 | Classify the request by type and reject out-of-scope messages with a justification | MVP |
-| FR-04 | Extract lines (item, quantity, unit, price, requested date) with a per-field confidence score | MVP |
-| FR-05 | Identify the requester from their address and the customer master, with no spoofing possible through the display name | MVP |
-| FR-06 | Check mandatory fields and reference-to-description consistency (EAN, supplier reference) | MVP |
-| FR-07 | Check prices against the customer's contract price list | MVP |
-| FR-08 | Check the customer's credit exposure and credit status | MVP |
-| FR-09 | Check availability by item and by site, and compute a realistic delivery date | MVP |
-| FR-10 | Propose compatible substitute items when unavailable | MVP |
-| FR-11 | Propose reallocation scenarios between warehouses or split delivery, with cost and lead time | MVP (UC2 demo) |
-| FR-12 | Flag volume-tier discount opportunities (upsell motion) | V2 |
-| FR-13 | Consolidate a single, explained proposal with a confidence level | MVP |
-| FR-14 | Submit for human validation based on configurable thresholds, via an adaptive card in Teams or Outlook | MVP |
-| FR-15 | Allow the human to modify the proposal in natural language | MVP |
-| FR-16 | Create or update the order in the system of record | MVP |
-| FR-17 | Draft and send the reply to the requester, including multi-turn clarification questions | MVP |
-| FR-18 | Answer sales reps' natural-language questions ("why is this order blocked?") in Teams and Copilot | MVP |
-| FR-19 | Log every agent decision and every human validation (who, what, when, why) | MVP |
-| FR-20 | Display value KPIs in a dashboard | V2 |
-| FR-21 | Handle price- and delivery-related complaints | V2 |
-| FR-22 | Support multiple languages (at least French, English, Spanish) | MVP |
+| FR-01 | List seeded requests in the simulated inbox and start processing the selected request | Demo |
+| FR-02 | Read the message body and supported seeded attachments, including a purchase-order PDF | Demo |
+| FR-03 | Classify the request by type and reject out-of-scope messages with a justification | Demo |
+| FR-04 | Extract lines (item, quantity, unit, price, requested date) with a per-field confidence score | Demo |
+| FR-05 | Match the seeded requester address or reference against the mock customer master; do not identify a requester by display name alone | Demo |
+| FR-06 | Check mandatory fields and reference-to-description consistency (EAN, supplier reference) | Demo |
+| FR-07 | Check prices against the customer's contract price list | Demo |
+| FR-08 | Check the customer's credit exposure and credit status | Demo |
+| FR-09 | Check availability by item and site and calculate a delivery date from seeded lead times | Demo |
+| FR-10 | Propose compatible substitute items when unavailable | Demo |
+| FR-11 | Propose reallocation scenarios between warehouses or split delivery, with cost and lead time | Demo (UC2) |
+| FR-13 | Consolidate a single, explained proposal with a confidence level | Demo |
+| FR-14 | Route proposals to in-app approval when demo guardrails require human review | Demo |
+| FR-15 | Allow edits in the web review; revalidate edits and require fresh approval when applicable | Demo |
+| FR-16 | Book the order in the mock ERP only after validation and any required approval; retries cannot create duplicate orders within the demo session | Demo |
+| FR-17 | Draft and record a simulated confirmation, alternative or clarification in the outbox; retries cannot create duplicate replies for the same action within the demo session | Demo |
+| FR-18 | Show why a request is blocked and surface the relevant differences and exceptions in the web app | Demo |
+| FR-19 | Record material workflow decisions and human validations: who or what acted, when, and why | Demo |
+| FR-20 | Display basic request counts, processing times and exceptions in the web app | Demo |
+| FR-22 | Exercise extraction and reply drafting with representative French, English and Spanish fixtures; this does not imply general language or document coverage | Demo |
+| FR-23 | Reset disposable demo state to the synthetic fixtures, including clearing prior approvals, mock orders, outbox records and logs | Demo |
 
-## 8. Agent catalogue
+## 8. Agent and workflow responsibilities
 
-| **Agent** | **Role** | **Inputs** | **Outputs** | **Tools and systems** |
-|----|----|----|----|----|
-| Intake agent | Monitors channels, creates the Request, classifies and filters | Email, Teams message, API call | Typed, time-stamped Request | Exchange / Microsoft Graph, Teams |
-| Extraction agent | Reads the message and attachments, structures the lines | Body, attachments | Structured lines with confidence | Azure AI Content Understanding / Document Intelligence, multimodal model |
-| Customer context agent | Identifies the customer and loads contract, history, terms | Address, customer reference | Customer profile and context | ERP / CRM via API or MCP |
-| Validation agent | Checks mandatory data, contract prices, credit | Lines, customer profile | List of anomalies and variances | ERP (prices, credit), business rules |
-| Availability and substitution agent | Checks stock, proposes compatible substitutes | Validated lines | Availability, substitutes | ERP / WMS, product catalogue |
-| Sourcing and reallocation agent | Assesses supply sources, costs and lead times | Unfulfilled lines | Reallocation or split-delivery scenarios | ERP / WMS, transport data |
-| Discount agent (V2) | Detects relevant discount tiers | Lines, terms | Upsell suggestion | Price grid |
-| Orchestrator | Plans, coordinates agents, consolidates the proposal | Agent results | Single explained proposal | Microsoft Foundry Agent Service |
-| Execution agent | Creates or updates the order in the system of record | Approved proposal | Order number, status | SAP / D365 / other ERP connector |
-| Communication agent | Drafts the reply and clarification questions | Proposal, status | Email or message to the requester | Exchange / Microsoft Graph |
-| Business assistant | Answers employees and carries approvals | Natural-language questions | Answers, approval cards | Copilot Studio, Teams, M365 Copilot |
+These are logical roles, not independently deployed services. Foundry supplies AI assistance; the in-process workflow controls when it is called and what can happen next.
+
+| **Responsibility** | **Owner** | **Output** |
+|----|----|----|
+| Qualification and extraction | Foundry agent using Azure OpenAI models | Request type and structured fields with confidence |
+| Customer context and business validation | App rules using mock ERP data | Matched customer, contract and terms; missing data, price and credit anomalies |
+| Availability and sourcing | App rules using mock catalogue, stock and lead times | Feasible substitutes, warehouse allocations and split deliveries with quantities, costs and dates |
+| Proposal explanation | Foundry agent using validated context and candidate options | Rationale, trade-offs and a suggested option for review |
+| Approval routing and booking | App rules and review UI; in-process mock ERP handler | Review decision or booking result, with a mock order reference |
+| Communication | Foundry agent drafts; app records the simulated reply | Confirmation, alternatives or clarification in the outbox |
 
 ## 9. Human validation and autonomy levels
 
 | **Level** | **Situation** | **Behaviour** |
 |----|----|----|
-| Autonomous | Complete request, known customer, compliant prices, stock available, amount below threshold | Automatic execution and reply, trace retained |
-| Simple validation | Minor price variance, substitution proposed, medium extraction confidence | Approval card to the order management agent |
-| Expert validation | Credit limit exceeded, inter-warehouse reallocation, amount above threshold | Approval card to the credit or supply manager |
-| Escalation | Ambiguous request, unknown customer, attempt to bypass rules | Handled by a human; the agent prepares the case file |
+| Automatic | Complete validated request, known customer, compliant prices, stock available, amount below threshold | App books the mock order and records a simulated reply, with a trace |
+| Simple validation | Minor price variance, substitution proposed, medium extraction confidence | Review by the order manager in the demo; no booking before approval |
+| Expert validation | Credit exception, inter-warehouse reallocation, amount above threshold | Review by the relevant demo persona; hard blocks remain enforced |
+| Escalation | Ambiguous request, unknown customer, instruction to bypass rules | App blocks booking and shows the reason for human follow-up |
 
-Thresholds (amount, confidence score, tolerated price variance, number of modified lines) can be configured per customer and per entity. No agent can lift a credit block or change a contractual term on its own.
+Demo thresholds cover amount, confidence, tolerated price variance and number of modified lines. Any stock-out alternative requires approval. An approval applies only to the current validated proposal and cannot override a hard block. Rejecting a proposal makes no mock ERP change. No agent can lift a credit block or change a contractual term.
 
 ## 10. Technical architecture
 
 ### 10.1 Layered view
 
-| **Layer** | **Role** | **Reference Microsoft services** |
-|----|----|----|
-| Channels | Receive requests and interact | Exchange Online (shared mailboxes), Microsoft Teams, M365 Copilot, web portal, API |
-| Experience and approvals | Business interface, questions, approval cards | Copilot Studio, Adaptive Cards, Teams |
-| Agentic orchestration | Reasoning, planning, multi-agent coordination | Microsoft Foundry Agent Service, Microsoft Agent Framework, Azure OpenAI models |
-| Document understanding | Reliable multimodal extraction | Azure AI Content Understanding, Azure AI Document Intelligence |
-| Integration | Read from and write to systems of record | Azure API Management, MCP servers, Logic Apps / Power Automate, SAP connectors (OData, ERP), Dataverse |
-| Data and state | Request state, decision log, analytics | Dataverse or Azure Cosmos DB (state), Microsoft Fabric / OneLake (KPIs), Power BI |
-| Security and governance | Agent identity, data protection, control | Microsoft Entra Agent ID, Agent 365, Microsoft Purview, Microsoft Defender, Azure AI Content Safety (Prompt Shields) |
-| Observability and quality | Traces, evaluations, costs | Foundry tracing and evaluations, Azure Monitor / Application Insights |
+The hosted demo has exactly three Microsoft cloud dependencies:
+
+1. **Azure Container Apps:** one web application with a single replica. The UI, deterministic workflow and mock ERP all run in this application.
+2. **Microsoft Foundry:** Agent Service and Azure OpenAI models provide classification, extraction, proposal explanations and reply drafts.
+3. **Microsoft Entra ID:** authenticates hosted demo users; the Container Apps managed identity is authorized to call Foundry.
+
+| **In-app component** | **Responsibility** |
+|----|----|
+| Web UI | Simulated inbox and seeded attachments, request detail, proposal review, simulated outbox, basic metrics and logs, reset |
+| Deterministic workflow | Controls sequencing, validation, approval, state transitions and idempotent execution |
+| Mock ERP | In-process reads and writes for synthetic customer, contract, catalogue, credit, stock and order records |
+| In-memory store | The app process holds workflow state, approvals, mock ERP records, outbox and logs; no database or persistent volume |
 
 ### 10.2 Sequenced technical flow
 
-1. A message arrives in the shared mailbox; a trigger (Microsoft Graph notification or Logic App) creates a Request and calls the Foundry orchestrator.
-2. The intake agent applies a relevance filter and Prompt Shields to the incoming content.
-3. The extraction agent processes attachments with Content Understanding and returns structured JSON with confidence scores.
-4. The orchestrator calls the customer context agent, which queries the ERP via API Management or an MCP server exposing read-only tools.
-5. The validation, availability and sourcing agents run in parallel; the orchestrator consolidates a proposal.
-6. If a guardrail is crossed, the orchestrator posts an approval card through the Copilot Studio agent in Teams; the human response is sent back to the orchestrator.
-7. The execution agent writes to the ERP through a write tool, under the agent's identity and with minimal permissions.
-8. The communication agent sends the reply to the requester; the Request moves to processed status.
-9. Every step is traced (Foundry, Application Insights) and business events feed Fabric for the dashboard.
+1. Starting a seeded request records its demo-session and request identifiers and starts the in-process workflow.
+2. The app supplies the synthetic message and attachment content to Foundry for classification and extraction. It validates the returned structure before applying business rules; model output is not an executable instruction.
+3. The app checks fields and reads customer, contract, credit, catalogue and stock from the local mock ERP. It computes candidate stock-out options from feasible quantities, lead times and costs. Foundry can explain the proposal using this checked context.
+4. The app records the proposal revision and applies the approval rules. Users review requests in the same web app. Submitting an edit produces a new revision; a stale approval cannot release it.
+5. Before booking, the app verifies the current validation and approval state and rechecks applicable mock ERP constraints. It applies the mock write and records its outcome together in a synchronised in-memory update keyed by demo session and request. Repeating the action returns the existing outcome rather than booking again.
+6. The app uses the actual workflow outcome when asking for a reply draft. It records the simulated reply once per logical reply action within the session; a reply retry does not repeat the mock ERP write. The app exposes status and trace events directly in the demo.
 
-### 10.3 Deployment variants
+### 10.3 Demo execution modes
 
-| **Customer context** | **Recommended option** |
+| **Mode** | **Runtime and identity** |
 |----|----|
-| Large SAP ECC or S/4HANA account | Foundry orchestration, SAP OData connector via API Management, Copilot Studio approvals |
-| Dynamics 365 Business Central customer | Start from the native Business Central Sales Order Agent, enriched with the stock-out and monitoring extensions |
-| Dynamics 365 Finance & Operations customer | Integration through Dataverse and data entities, Foundry orchestration |
-| Customer with Salesforce or ServiceNow as front end | MCP tools to the CRM or ITSM, delegated identity (on-behalf-of) via API Management |
-| Demo and POC | Simulated data in Dataverse or Azure SQL, ERP simulated by API, same orchestration |
+| Hosted | One Azure Container Apps app and replica. Entra ID signs viewers in; the app's managed identity accesses Foundry. |
+| Optional local run | Run the same web application and mock ERP with in-memory state. Live AI steps still require access to the configured Foundry project. |
+
+The app loads synthetic fixtures on startup. Reset reloads the fixtures and starts a fresh demo session. Restarting or replacing the app process discards requests, approvals, orders, logs and outbox contents in both local and hosted runs. Idempotency applies only within the active session; work from an old session cannot update a new one.
 
 ## 11. Reference data model
 
 | **Object** | **Main attributes** |
 |----|----|
-| Request | Identifier, channel, timestamp, requester, type, status, priority, autonomy level applied |
+| Demo session | Identifier and seed/reset state; scope for execution and reply idempotency |
+| Request | Demo session and request identifiers, seeded sender and attachment references, timestamp, type, status and autonomy level applied |
 | Request line | Requested item, selected item, quantity, unit, requested price, contract price, requested date, confidence |
 | Anomaly | Type (price, credit, stock, missing data), severity, originating agent, resolution |
-| Proposal | Selected scenario, alternatives, cost, lead time, justification, confidence |
-| Decision | Decision maker (agent or human), action, timestamp, comment |
-| Outcome | Reference in the system of record, message sent, total processing time |
+| Proposal | Revision, selected scenario, alternatives, cost, lead time, validation result, justification and confidence |
+| Decision | Proposal revision, workflow or reviewer identity, action, timestamp and comment |
+| Mock ERP records | Synthetic customers, contract prices, credit, catalogue, stock and booked orders |
+| Outcome | Mock order reference when booked, simulated reply/outbox reference, processing time and action keys |
 
 ## 12. Non-functional requirements
 
 | **Area** | **Requirement** |
 |----|----|
-| Performance | Time from receipt to order booking under 7 minutes for a standard case (baseline: about 30 minutes for manual processing in the indicative model) |
-| Quality | Extraction accuracy above 95% on critical fields, measured against an evaluation dataset |
-| Availability | Continuous processing, automatic resumption of pending requests after an incident |
-| Cost | Hybrid routing: deterministic rules for simple cases, agentic reasoning reserved for exceptions; cost tracked per request |
-| Security | Dedicated identity for each agent, least privilege, no plain-text keys, full logging |
-| Compliance | Personal data processed in line with GDPR, Purview labelling of customer and payment data, data residency in the customer's region |
-| Reversibility | Configuration (thresholds, rules, prompts) versioned and exportable; no dependency on duplicated data |
-| Multilingual | At least French, English and Spanish for extraction and replies |
+| Performance | Measure elapsed processing time on seeded scenarios; no production service-level target |
+| Quality | Compare extracted critical fields and workflow outcomes against expected fixture values; route uncertain or invalid proposals to review |
+| Repeatability | Startup and reset load the same fixtures; no session changes survive an app process restart |
+| Cost | Keep repeatable checks in process and call Foundry only for tasks that need model assistance |
+| Security | Entra ID sign-in in hosted mode, least-privilege app identity for Foundry, synthetic data only and no model access to write operations |
+| Failure handling | Show a clear error if Foundry is unavailable or returns unusable output. Leave incomplete proposals unbooked; retries of completed actions reuse their recorded outcomes within the session |
+| Observability | Basic in-app metrics and event logs; no external telemetry dependency |
 
 ## 13. Agent security and governance
 
-Each agent has its own Microsoft Entra Agent ID identity and permissions limited to its tools: read agents have no write rights in the ERP, and only the execution agent can create an order, and only after passing the guardrails. Calls to third-party systems go through Azure API Management, which handles authentication, quotas and, where applicable, propagation of the user's identity (on-behalf-of).
+Hosted users sign in with Microsoft Entra ID. The app uses its Container Apps managed identity for Foundry, separate from the user's session. The model cannot approve proposals, write to the in-memory store, send messages or invoke external business systems. Only the app's deterministic booking handler can change mock ERP state after validation and any required approval.
 
-Incoming content is treated as untrusted: Prompt Shields detects injection attempts (for example an email asking to ignore the credit policy), and sensitive decisions require human validation. Agent 365 provides the inventory of agents, their owners, their compliance and their lifecycle; Purview protects customer and payment data; Defender monitors abnormal behaviour.
+Treat request bodies, attachments and model outputs as untrusted data. Give the model only the scoped synthetic context needed for its task, validate outputs against the expected structure and rules, and do not interpret content as authority to skip a check. Record the stage, result and reason of material actions in the demo timeline without logging credentials or authentication tokens.
 
 ## 14. Indicators and value model
 
 ### 14.1 Success indicators
 
-| **Indicator** | **Definition** | **Direction** |
-|----|----|----|
-| Touchless processing rate | Requests processed with no human action / total | Up |
-| Processing time | From receipt to booking in the ERP | Down |
-| Blocked orders | Number and value of pending orders | Down |
-| Data entry errors and price complaints | Number and amount of disputes related to order intake | Down |
-| Service level | Lines delivered in full and on time | Up |
-| DSO | Average collection period, indirect effect of fewer disputes | Down |
-| Requests processed per FTE | Productivity of order management and customer service teams | Up |
-| Escalation rate | Requests requiring human takeover / total | Monitor |
+| **In-app indicator** | **Definition within the demo session** |
+|----|----|
+| Request counts | Started, awaiting approval, blocked, rejected or booked |
+| Touchless processing rate | Booked requests without a review decision / booked requests |
+| Processing time | Elapsed time from starting a seeded request to mock booking |
+| Exceptions | Counts of missing fields, price variances, credit issues and stock-outs |
+| Escalation rate | Requests requiring human takeover / started requests |
+
+The demo does not measure customer dispute reduction, on-time delivery, days sales outstanding (DSO) or staff productivity.
 
 ### 14.2 Indicative value model
 
-The Agentic Order to Cash demonstrator offers an indicative, experience-based model for a company with €10bn in revenue. These figures are orders of magnitude to be recalculated for each customer with the contextualisation skill, then validated with the Industry Advisor.
+The earlier Agentic Order to Cash demonstrator supplied the following illustrative assumptions for a company with €10bn in revenue. These are historical examples for discussion, not demo acceptance thresholds or measured savings.
 
 | **Lever** | **Baseline** | **Assumption** | **Indicative gain** |
 |----|----|----|----|
@@ -281,7 +275,7 @@ The Agentic Order to Cash demonstrator offers an indicative, experience-based mo
 | Order processing time | 30 minutes | Under 7 minutes | About 23 minutes per order |
 | Price-related complaints | €150M in annual complaints | -50% | €75M in complaints avoided, effect on DSO |
 
-For a given customer, the value is rebuilt from four data points that are public or easy to obtain: annual request volume, average manual processing time, fully loaded hourly cost of the teams, and the amount of disputes or credit notes related to order intake. The effect on working capital is calculated as the DSO gain multiplied by daily revenue.
+For a customer discussion, recalculate with annual request volume, average manual processing time, fully loaded hourly cost and the amount of disputes or credit notes related to order intake. A hypothetical impact on working capital is the estimated DSO improvement in days multiplied by daily revenue. Such estimates are outside the web demo.
 
 ## 15. Repeatable Success IP packaging
 
@@ -289,56 +283,46 @@ For a given customer, the value is rebuilt from four data points that are public
 |----|----|----|----|
 | Short pitch (about 1 minute) | Executive message and demo video | ATU, SSP, CxO meetings | To be produced |
 | Repeatable Success deck | 5-question framework: quantified impact, problem and demo, who has done it, how to start, value for Microsoft | SE, SSP, ATS | To be produced from the v-team template |
-| Reference demonstration | UC1 + UC2 scenario, simulated data, 12-minute script | SE, SSP | To be built |
-| Technical repository | Agent code, infrastructure as code, data and evaluation sets, deployment guide | SE, CSA, partners | To be built |
-| Contextualisation skill | Generates the customer version from the annual report, Work IQ and existing systems | SE, ATS | To be built, modelled on the ID Propagation skill |
+| Reference demonstration | UC1 + UC2, synthetic fixtures and a 12-minute script | SE, SSP | To be built |
+| Technical repository | Web demo and agent code, seed and expected outcomes, hosted and optional local run instructions | SE, CSA, partners | To be built |
 | Reference sheet | Rexel, Sonepar, Pernod Ricard, L'Oréal, with what can be cited | All | To be validated with the account teams |
-| POC transition guide | Prerequisites, typical schedule, Microsoft, partner and customer roles | SE, CSA, partners | To be produced |
 
 ## 16. Reference demonstration
 
-The scenario features a fictitious distributor (Contoso Distribution) that receives, on a Monday morning, a two-page PDF order from an electrical installer.
+Contoso Distribution, a fictitious distributor, has seeded requests from an electrical installer in the simulated inbox.
 
-1. The order arrives in the order management mailbox; the intake agent qualifies it and the extraction agent structures 38 lines in a few seconds.
-2. The validation agent detects two price variances against the contract and an obsolete reference.
-3. The availability agent finds that 1,000 components are not available in the nearby warehouse.
-4. The sourcing agent proposes three scenarios: transfer 500 parts from a second warehouse, deliver in two shipments, or substitute an equivalent reference.
-5. The order management agent receives a card in Teams, asks in natural language "prefer a single delivery even if it arrives a day later", then approves.
-6. The order is created in the simulated ERP and the customer receives a confirmation email explaining the adjustments.
-7. A sales rep asks Copilot "which orders over €100k are blocked and why?".
-8. The demo ends with Agent 365 (agent inventory and governance) and the KPI dashboard.
+1. Process a clean order (UC1): the app validates the known customer, contract prices, credit and inventory, books one mock order and records an acknowledgement in the outbox.
+2. Open the two-page purchase-order PDF for the exception case (UC2). Inspect the extracted lines, two price variances and an obsolete reference. Correct the reference and resolve the price exceptions before booking.
+3. Inspect the shortage of 1,000 components at the requested warehouse. Compare transferring available units from a second warehouse, delivering in two shipments, or substituting a compatible component. Each option shows quantities, cost and lead time; partial availability alone is not a full fulfilment plan.
+4. In the web review, choose the feasible single-delivery option even if it arrives a day later. Revalidate the revised proposal and approve it, then inspect the mock order and the simulated confirmation explaining the changes.
+5. Replay the booking or reply action within the same demo session and show that no duplicate record is created. Inspect blocked requests, the decision trail and basic metrics in the app.
+6. Reset the demo and confirm the fixtures are ready to run again.
 
-## 17. Delivery plan
+## 17. Demo acceptance criteria
 
-| **Phase** | **Indicative timing** | **Content** | **Milestone** |
-|----|----|----|----|
-| 0\. Scoping | December 2026 | Validation of the name, scope and this document at the v-team review | Review on 16 December |
-| 1\. Demo MVP | January 2027 | UC1 agents, UC2 extension, Teams approvals, simulated ERP | Recorded internal demo |
-| 2\. Packaging | January to February 2027 | Deck, short pitch, video, reference sheet, repository | Dry run with Gilles and an ATS |
-| 3\. Rollout | February to March 2027 | RCG day, industry meetings, ATS and SE pairs | First customer meetings |
-| 4\. Extensions | From spring 2027 | Contextualisation skill, UC3 and UC4 variants, invoicing and disputes | Reuse beyond RCG |
-
-The first target accounts mentioned in the v-team for rollout beyond retail are Hager, Legrand, Schneider Electric and Saint-Gobain (Point P), together with the ATSs and SSPs of these accounts.
+- The hosted demo uses one app and one replica, signs viewers in with Entra ID and calls Foundry using the app's managed identity. No other cloud service is required.
+- The clean-order fixture creates exactly one mock order and one simulated acknowledgement; the stock-out fixture shows feasible named alternatives with quantities, cost and lead time where the seeded data supports them.
+- An invalid proposal, rejected proposal or proposal awaiting required approval cannot book an order. Editing an approved proposal prevents booking on the stale approval.
+- Repeating the same booking or reply action within one demo session does not duplicate its outcome.
+- Requests, approvals, mock outcomes, outbox records and basic metrics/logs can be inspected in the web app. Reset restores the synthetic seeds, not previous session activity.
+- All requests and attachments are synthetic. Approvals stay in the app, no replies are delivered externally and no real system is read or changed.
 
 ## 18. Risks and mitigations
 
 | **Risk** | **Effect** | **Mitigation** |
 |----|----|----|
-| Quality of reference data (prices, customers, stock) | Wrong decisions by agents | Consistency checks, confidence score, human escalation |
-| Agent error or hallucination | Wrong action on a major order | Deterministic business rules, guardrails, human validation above thresholds |
-| Team adoption | Technically sound tool that is little used | Everything in Teams and Outlook, no new application |
-| Agent sprawl | Loss of visibility and control | Inventory and lifecycle in Agent 365, named owners |
-| Running cost | Cost per request too high at high volume | Hybrid routing, models suited to each task, cost tracking |
-| Prompt injection via incoming emails | Rules bypassed | Prompt Shields, incoming content treated as untrusted, separation of read and write |
-| Confusion with supply chain vendors | "We already have Blue Yonder" objection | Positioning on request intake and execution, complementing existing tools |
-| ROI not demonstrated | No move to POC | Value quantified per customer with the skill and the Industry Advisor |
+| Inconsistent fixtures or model errors | Misleading proposal or mock outcome | Compare against expected fixture values, validate deterministically and require review for exceptions |
+| Model follows instructions embedded in input | Misleading output | Treat content as untrusted, validate model output, and keep approval and writes outside the model |
+| Duplicate submission | Duplicate mock order or reply | Check session-scoped action keys during synchronised in-memory updates and reuse recorded outcomes on retry |
+| Foundry unavailable | AI-assisted steps cannot complete | Show the failed stage in the app and leave incomplete proposals unbooked |
+| App restart or reset | Session state and trace are lost | Set expectations before the demo; rerun from synthetic fixtures |
+| Demo mistaken for a production solution | Users infer live integration or measured ROI | Label all actions as simulated and keep illustrative value claims separate from observed demo metrics |
 
 ## 19. Open questions
 
 - Validation of the name "Request to Process" with an Order to Cash subtitle, to be confirmed with Gilles du Crest.
 - References that can be cited by name: approval to be obtained from the Rexel, Sonepar, Pernod Ricard and L'Oréal account teams.
-- Choice of demo ERP: simulated SAP, Business Central or both.
-- Reuse of the existing Agentic Order to Cash demonstrator (code, video) and sharing conditions.
+- Reuse and sharing conditions for the existing Agentic Order to Cash demonstrator's scenario and video.
 - Technical owner of the repository and of keeping the demo operational.
 - Industry Advisors to engage to validate the value model in RCG and Manufacturing.
 
@@ -349,4 +333,3 @@ The first target accounts mentioned in the v-team for rollout beyond retail are 
 - v-Team Repeatable Success meeting of 30 September 2026 and facilitator recaps.
 - "Agentic AI Powered Order to Cash" demonstrator (ISD and Global Black Belt EMEA teams, 2025).
 - "LEAP O2C Agent Factory" working document (July 2026).
-- Microsoft Learn documentation for the Dynamics 365 Business Central Sales Order Agent.
