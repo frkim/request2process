@@ -1,4 +1,4 @@
-# Request to Process
+# Request2Process
 
 **Functional and technical specifications for a Repeatable Success demonstrator**
 
@@ -47,7 +47,7 @@
 
 ## 1. Summary
 
-Request to Process is a self-contained web demonstrator of order intake and stock-out handling. A presenter opens a synthetic request and its attachments in a simulated inbox. AI helps interpret the request and explain options; deterministic application rules validate proposals, route exceptions for in-app review, and execute eligible proposals against a mock ERP. Replies appear only in the demo outbox.
+Request2Process is a self-contained web demonstrator of order intake and stock-out handling. A presenter opens a synthetic request and its attachments in a simulated inbox. AI helps interpret the request and explain options; deterministic application rules validate proposals, route exceptions for in-app review, and execute eligible proposals against a mock ERP. Replies appear only in the demo outbox.
 
 The core scenario illustrates the order intake and booking portion of Order to Cash. Its stock-out branch shows how substitution, reallocation between warehouses and split delivery can be compared and presented for a human decision.
 
@@ -63,10 +63,10 @@ These references describe the v-team's starting point, not dependencies, feature
 
 | **Reference** | **Status at scoping** | **Relevance** |
 |----|----|----|
-| Rexel | In production | Automated order intake from incoming requests |
-| Sonepar | Major project | Scaling up in professional distribution |
-| Pernod Ricard | First version being deployed | Order to Cash identified as a priority |
-| L'Oréal | Executive pitch well received | Executive interest, next steps to be confirmed with the ATS |
+| Customer #1 | In production | Automated order intake from incoming requests |
+| Customer #2 | Major project | Scaling up in professional distribution |
+| Customer #3 | First version being deployed | Order to Cash identified as a priority |
+| Customer #4 | Executive pitch well received | Executive interest, next steps to be confirmed with the ATS |
 | Agentic Order to Cash demonstrator (ISD / GBB EMEA) | Reference asset | Multi-agent scenario and indicative value model |
 
 ## 3. Objectives and scope
@@ -121,6 +121,8 @@ Enable an SE or SSP to run a repeatable demonstration and an ATS to open an exec
 | UC2 | Stock-out and reallocation | Manufacturing, component distribution | Seeded order line unavailable in the requested warehouse | Presenter compares substitution, inter-warehouse transfer or split delivery and approves a validated option, or rejects it |
 
 UC1 and UC2 are both shown in the same demo. Service and internal requests are examples of the broader pattern, not additional implemented workflows.
+
+For future customer discovery, the seven adaptation axes are process pattern, business domain, requester type and trust, intake channel and format, autonomy level, compliance regime, and system landscape and integration readiness. A customer profile can record these choices independently, with sector presets as defaults. The demo fixes them to the Order to Cash and stock-out scenarios above: synthetic business requests, simulated inbox, policy-driven approval, synthetic data only and a mock ERP. It does not implement a customer-profile system or additional integrations.
 
 ## 6. Target end-to-end process
 
@@ -285,7 +287,7 @@ For a customer discussion, recalculate with annual request volume, average manua
 | Repeatable Success deck | 5-question framework: quantified impact, problem and demo, who has done it, how to start, value for Microsoft | SE, SSP, ATS | To be produced from the v-team template |
 | Reference demonstration | UC1 + UC2, synthetic fixtures and a 12-minute script | SE, SSP | To be built |
 | Technical repository | Web demo and agent code, seed and expected outcomes, hosted and optional local run instructions | SE, CSA, partners | To be built |
-| Reference sheet | Rexel, Sonepar, Pernod Ricard, L'Oréal, with what can be cited | All | To be validated with the account teams |
+| Reference sheet | Anonymised examples and what can be cited | All | To be validated with the account teams |
 
 ## 16. Reference demonstration
 
@@ -320,8 +322,7 @@ Contoso Distribution, a fictitious distributor, has seeded requests from an elec
 
 ## 19. Open questions
 
-- Validation of the name "Request to Process" with an Order to Cash subtitle, to be confirmed with Gilles du Crest.
-- References that can be cited by name: approval to be obtained from the Rexel, Sonepar, Pernod Ricard and L'Oréal account teams.
+- Confirm which anonymised references can be cited externally with the account teams.
 - Reuse and sharing conditions for the existing Agentic Order to Cash demonstrator's scenario and video.
 - Technical owner of the repository and of keeping the demo operational.
 - Industry Advisors to engage to validate the value model in RCG and Manufacturing.

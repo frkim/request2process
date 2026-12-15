@@ -1,8 +1,8 @@
-# Request to Process
+# Request2Process
 
 **Demonstrator technical specification and reference architecture**
 
-Companion: [Functional and Technical Specifications](Request%20to%20Process%20-%20Functional%20and%20Technical%20Specifications.md).
+Companion: [Functional Specification](Request2Process%20-%20Functional%20Specification.md).
 
 ## 1. Purpose and scope
 
