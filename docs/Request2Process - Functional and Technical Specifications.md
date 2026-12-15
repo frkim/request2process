@@ -1,4 +1,4 @@
-# Request to Process
+# Request2Process
 
 **Functional and technical specifications for a Repeatable Success IP**
 
@@ -47,9 +47,9 @@
 
 ## 1. Summary
 
-Request to Process is an accelerator that turns the handling of an incoming request (order, replenishment request, service request, complaint) into an end-to-end agentic flow. The request arrives by email, attachment, Teams or portal; a team of specialised agents understands it, checks it, builds a processing proposal, has it validated by a human when needed, then executes it in the customer's system of record (ERP, CRM, ITSM) and replies to the requester.
+Request2Process is an accelerator that turns the handling of an incoming request (order, replenishment request, service request, complaint) into an end-to-end agentic flow. The request arrives by email, attachment, Teams or portal; a team of specialised agents understands it, checks it, builds a processing proposal, has it validated by a human when needed, then executes it in the customer's system of record (ERP, CRM, ITSM) and replies to the requester.
 
-The core of the IP is the Order to Cash scenario, already in production or being deployed at several customers (Rexel, Sonepar, Pernod Ricard). The IP generalises this core into a reusable "Request to Process" model for other industries and includes, as an extension, stock-out management: when a request cannot be fulfilled, a workflow proposes scenarios (substitution, reallocation between warehouses, split delivery) for a human to decide on.
+The core of the IP is the Order to Cash scenario, already in production or being deployed at several customers (Rexel, Sonepar, Pernod Ricard). The IP generalises this core into a reusable Request2Process model for other industries and includes, as an extension, stock-out management: when a request cannot be fulfilled, a workflow proposes scenarios (substitution, reallocation between warehouses, split delivery) for a human to decide on.
 
 The architectural principle is simple and differentiating: the system of record remains the source of truth, agents become the system of execution, and employees become the supervisors of decisions. Entering through the customer request (email, Teams) positions Microsoft where the incumbent supply chain vendors (Blue Yonder, Manhattan, o9) are not.
 
@@ -57,7 +57,7 @@ The architectural principle is simple and differentiating: the system of record 
 
 The Repeatable Success v-team aims to turn isolated wins into packaged accelerators that are reusable and easy to push, using a common framework: quantified impact, problem and demo, proof of reuse, next step, value for Microsoft. The scoping note lists Order2Cash (RCG sector) among the starting points.
 
-At the v-team meeting on 14 October 2026, the group selected Order to Cash as the first repeatable success, with an extension towards an "Order/Request to Process" model rather than a standalone supply scenario. The stock-out management scenario on its own was considered exposed to vendors already installed at customers; it is therefore included here as an extension triggered by the customer request.
+At the v-team meeting on 14 October 2026, the group selected Order to Cash as the first repeatable success, with an extension towards an "Order/Request2Process" model rather than a standalone supply scenario. The stock-out management scenario on its own was considered exposed to vendors already installed at customers; it is therefore included here as an extension triggered by the customer request.
 
 | **Reference** | **Status** | **What the reference proves** |
 |----|----|----|
@@ -335,7 +335,7 @@ The first target accounts mentioned in the v-team for rollout beyond retail are 
 
 ## 19. Open questions
 
-- Validation of the name "Request to Process" with an Order to Cash subtitle, to be confirmed with Gilles du Crest.
+- Validation of the name "Request2Process" with an Order to Cash subtitle, to be confirmed with Gilles du Crest.
 - References that can be cited by name: approval to be obtained from the Rexel, Sonepar, Pernod Ricard and L'Oréal account teams.
 - Choice of demo ERP: simulated SAP, Business Central or both.
 - Reuse of the existing Agentic Order to Cash demonstrator (code, video) and sharing conditions.
@@ -345,7 +345,7 @@ The first target accounts mentioned in the v-team for rollout beyond retail are 
 ## Appendix: internal sources
 
 - v-Team Repeatable Success scoping note (September 2026).
-- v-Team Repeatable Success meeting of 14 October 2026: choice of Order to Cash and Order/Request to Process extension.
+- v-Team Repeatable Success meeting of 14 October 2026: choice of Order to Cash and Order/Request2Process extension.
 - v-Team Repeatable Success meeting of 30 September 2026 and facilitator recaps.
 - "Agentic AI Powered Order to Cash" demonstrator (ISD and Global Black Belt EMEA teams, 2025).
 - "LEAP O2C Agent Factory" working document (July 2026).
