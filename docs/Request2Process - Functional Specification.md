@@ -1,4 +1,4 @@
-# Request to Process
+# Request2Process
 
 **Functional specification for a Repeatable Success IP**
 
@@ -7,7 +7,7 @@
 | **Item** | **Value** |
 |----|----|
 | Document | Functional specification: what the IP does, for whom, with which rules and how success is measured |
-| Companion documents | Request to Process: technical specification and reference architecture (v0.7); Request to Process: implementation plan for agentic development (v0.7) |
+| Companion documents | Request2Process: technical specification and reference architecture (v0.7); Request2Process: implementation plan for agentic development (v0.7) |
 | Version | 0.7 (draft for v-team review) |
 | Changes in 0.7 | Document restructured: technical architecture, data model and security moved to the technical specification; requirements grouped by area with acceptance criteria; business rules catalogue; functional description of the control tower; demonstrator requirements; traceability matrix |
 | Earlier changes | 0.2 Microsoft Foundry instead of Copilot Studio, control tower; 0.3 simulated third-party estate and A2A partner agents; 0.4 seven axes of variation; 0.5 AI Gateway instead of API Management; 0.6 use-case portfolio |
@@ -78,9 +78,9 @@
 
 ## 1. Summary
 
-Request to Process is an accelerator that turns the handling of an incoming request (order, replenishment request, service request, complaint) into an end-to-end agentic flow. The request arrives by email, attachment, Teams or portal; a team of specialised agents understands it, checks it, builds a processing proposal, has it validated by a human when needed, then executes it in the customer's system of record (ERP, CRM, ITSM) and replies to the requester.
+Request2Process is an accelerator that turns the handling of an incoming request (order, replenishment request, service request, complaint) into an end-to-end agentic flow. The request arrives by email, attachment, Teams or portal; a team of specialised agents understands it, checks it, builds a processing proposal, has it validated by a human when needed, then executes it in the customer's system of record (ERP, CRM, ITSM) and replies to the requester.
 
-The core of the IP is the Order to Cash scenario, already in production or being deployed at several customers (see the references in section 2). The IP generalises this core into a reusable "Request to Process" model for other industries and includes, as an extension, stock-out management: when a request cannot be fulfilled, a workflow proposes scenarios (substitution, reallocation between warehouses, split delivery) for a human to decide on.
+The core of the IP is the Order to Cash scenario, already in production or being deployed at several customers (see the references in section 2). The IP generalises this core into a reusable Request2Process model for other industries and includes, as an extension, stock-out management: when a request cannot be fulfilled, a workflow proposes scenarios (substitution, reallocation between warehouses, split delivery) for a human to decide on.
 
 The architectural principle is simple and differentiating: the system of record remains the source of truth, agents become the system of execution, and employees become the supervisors of decisions. Entering through the customer request (email, Teams) positions Microsoft where the incumbent supply chain vendors are not.
 
@@ -88,7 +88,7 @@ The architectural principle is simple and differentiating: the system of record 
 
 The Repeatable Success v-team aims to turn isolated wins into packaged accelerators that are reusable and easy to push, using a common framework: quantified impact, problem and demo, proof of reuse, next step, value for Microsoft. The scoping note lists Order2Cash (RCG sector) among the starting points.
 
-At the v-team meeting on 14 October 2026, the group selected Order to Cash as the first repeatable success, with an extension towards an "Order/Request to Process" model rather than a standalone supply scenario. The stock-out management scenario on its own was considered exposed to vendors already installed at customers; it is therefore included here as an extension triggered by the customer request.
+At the v-team meeting on 14 October 2026, the group selected Order to Cash as the first repeatable success, with an extension towards an "Order/Request2Process" model rather than a standalone supply scenario. The stock-out management scenario on its own was considered exposed to vendors already installed at customers; it is therefore included here as an extension triggered by the customer request.
 
 | **Reference** | **Status** | **What the reference proves** |
 |----|----|----|
@@ -459,7 +459,7 @@ The catalogue describes what each agent is responsible for. Agent identifiers, m
 
 ## 10. Control tower
 
-The control tower is the operational front end of Request to Process: a web application where supervisors, operators, approvers, workstream owners and auditors see every request, every step the agents have run and the status of every line, and act on exceptions. Day-to-day approvals stay in Teams and Outlook; the control tower is where the whole flow is watched, steered and explained. It is generic: each domain pack declares the columns, line statuses, KPI tiles and actions it shows, so the same application supervises any workstream. Its technical design is in section 10 of the technical specification.
+The control tower is the operational front end of Request2Process: a web application where supervisors, operators, approvers, workstream owners and auditors see every request, every step the agents have run and the status of every line, and act on exceptions. Day-to-day approvals stay in Teams and Outlook; the control tower is where the whole flow is watched, steered and explained. It is generic: each domain pack declares the columns, line statuses, KPI tiles and actions it shows, so the same application supervises any workstream. Its technical design is in section 10 of the technical specification.
 
 ### 10.1 Views
 

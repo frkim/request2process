@@ -1,4 +1,4 @@
-# Request to Process
+# Request2Process
 
 **Implementation plan for agentic software development**
 
@@ -7,7 +7,7 @@
 | **Item** | **Value** |
 |----|----|
 | Document | Implementation plan: approach, prerequisites, repository bootstrap, milestones, backlog, quality gates |
-| Companion documents | Request to Process: functional specification (v0.7); Request to Process: technical specification and reference architecture (v0.7) |
+| Companion documents | Request2Process: functional specification (v0.7); Request2Process: technical specification and reference architecture (v0.7) |
 | Version | 0.7 (first version, draft for v-team review) |
 | Date | 15 December 2026 |
 | Author | François-Xavier Kim, Sr Solution Engineer Cloud & AI |
@@ -89,10 +89,10 @@ These items are prepared by humans before or during milestone M0. Several depend
 The repository layout is defined in section 18.1 of the technical specification. Milestone M0 creates it, with the following instructions file at its root. Coding agents read it before every task.
 
 ```markdown
-# AGENTS.md - Request to Process
+# AGENTS.md - Request2Process
 
 ## What this repository is
-Request to Process receives business requests (email, Teams, API), processes them with a team of
+Request2Process receives business requests (email, Teams, API), processes them with a team of
 governed agents and executes them in systems of record. The MVP is a demonstrator running on a
 simulated third-party estate (simulated ERP, CRM, WMS, ITSM; simulated supplier and carrier agents).
 
