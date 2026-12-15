@@ -1,4 +1,4 @@
-# Request to Process
+# Request2Process
 
 **Technical specification and reference architecture**
 
@@ -7,7 +7,7 @@
 | **Item** | **Value** |
 |----|----|
 | Document | Technical specification and reference architecture |
-| Companion document | Request to Process: functional and technical specifications (v0.1) |
+| Companion document | Request2Process: functional and technical specifications (v0.1) |
 | Version | 0.1 (draft for v-team review) |
 | Date | 15 December 2026 |
 | Author | François-Xavier Kim, Sr Solution Engineer Cloud & AI |
@@ -41,7 +41,7 @@
 
 ## 1. Purpose and scope
 
-This document describes how Request to Process is built. It translates the functional specification into a reference architecture, component contracts, data structures, configuration formats and deployment patterns that a Solution Engineer, a Cloud Solution Architect or a partner can reuse at a new customer.
+This document describes how Request2Process is built. It translates the functional specification into a reference architecture, component contracts, data structures, configuration formats and deployment patterns that a Solution Engineer, a Cloud Solution Architect or a partner can reuse at a new customer.
 
 The architecture is deliberately generic. Order to Cash is the reference workstream and the first demonstration, but the same core runs any process that starts with an incoming request and ends with an action in a system of record: a purchase request, a service intervention, a claim, an internal HR or IT request, a citizen request. Everything that changes from one sector, company, region or workstream to another lives in configuration and in pluggable connectors, not in forked code.
 
@@ -80,7 +80,7 @@ The IP is adapted along four independent axes. Each axis has a defined place in 
 
 ```mermaid
 flowchart TB
-    subgraph CORE["Request to Process core (shared, versioned)"]
+    subgraph CORE["Request2Process core (shared, versioned)"]
         direction LR
         C1["Channel gateway"]
         C2["Workflow engine and orchestrator"]
@@ -145,7 +145,7 @@ flowchart LR
         COP["Microsoft 365 Copilot<br/>and Copilot Studio"]
     end
 
-    RTP["Request to Process<br/>platform on Azure"]
+    RTP["Request2Process<br/>platform on Azure"]
 
     subgraph SOR["Systems of record"]
         ERP["ERP"]
@@ -949,7 +949,7 @@ flowchart TB
         ER["ExpressRoute or VPN<br/>to on-premises systems"]
     end
 
-    subgraph SPOKE["Request to Process spoke, one per region"]
+    subgraph SPOKE["Request2Process spoke, one per region"]
         subgraph APP["Application subnet"]
             ACA["Azure Container Apps<br/>gateway, workflow, MCP adapters"]
             FUNC["Azure Functions<br/>triggers"]
@@ -1113,7 +1113,7 @@ flowchart LR
 ## 16. Engineering lifecycle and repository
 
 ```text
-request-to-process/
+Request2Process/
   core/
     gateway/                 # channel normalisation, idempotency
     workflow/                # workflow skeleton, state machine, policy engine
@@ -1169,7 +1169,7 @@ The indicative efforts are planning assumptions to be refined after the first de
 | ADR-02 | Request state store | Cosmos DB; Dataverse; Azure SQL | Cosmos DB for scale; Dataverse when the customer is Power Platform centric or uses Dynamics 365 | Open per customer |
 | ADR-03 | Approval experience | Copilot Studio agent with Adaptive Cards; custom Teams app | Copilot Studio, to stay low-code and governed | Proposed |
 | ADR-04 | Integration protocol | MCP servers behind API Management; direct connectors | MCP behind API Management for agents, connectors for low-code flows | Proposed |
-| ADR-05 | Business Central customers | Native Sales Order Agent; full Request to Process core | Start with the native agent, add the core for stock-out, multi-channel and monitoring | Proposed |
+| ADR-05 | Business Central customers | Native Sales Order Agent; full Request2Process core | Start with the native agent, add the core for stock-out, multi-channel and monitoring | Proposed |
 | ADR-06 | Demo ERP | Simulated SAP; Business Central; both | To decide with the v-team (open question in the functional spec) | Open |
 | ADR-07 | Rules engine | Rules in workflow code; declarative rule files; external engine | Declarative rule files evaluated by the workflow | Proposed |
 
