@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.scratch/
+mock/*.log
+mock/*.err
+*.tsbuildinfo
+
