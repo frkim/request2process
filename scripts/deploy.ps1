@@ -27,7 +27,8 @@ param(
     [ValidateSet('web', 'api', 'estate', 'partners')]
     [string[]]$Only,
     [string]$Tag,
-    [string]$FoundryIntakeAgent = ''
+    [AllowEmptyString()]
+    [string]$FoundryIntakeAgent = 'r2p-intake'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -167,6 +168,17 @@ foreach ($name in $services.Keys) { Write-Host ("  {0,-9} {1}" -f $name, $(if ($
 $missing = @($services.Keys | Where-Object { -not $images.ContainsKey($_) })
 if ($missing.Count -gt 0) {
     throw "No image available for: $($missing -join ', '). Container apps are not deployed; build them first."
+}
+
+if ($FoundryIntakeAgent) {
+    Write-Step "Preparing hosted intake agent $FoundryIntakeAgent"
+    $hostedParams = @{
+        ResourceGroup = $ResourceGroup
+        SubscriptionId = $SubscriptionId
+        AgentName = $FoundryIntakeAgent
+    }
+    if ($SkipBuild -or $Only) { $hostedParams.VerifyOnly = $true }
+    & (Join-Path $PSScriptRoot 'deploy-hosted-intake.ps1') @hostedParams -AutoVersion
 }
 
 Write-Step 'Deploying container apps (deployApps=true)'

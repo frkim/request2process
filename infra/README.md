@@ -44,47 +44,30 @@ existing compatible deployment. For a directly launched local API, set `MODEL_SM
 
 ### Hosted intake classifier
 
-The optional `r2p-intake` hosted agent implements the read-only classification step in
+The standard Azure deployment enables the `r2p-intake` hosted agent for the read-only classification step in
 `services/hosted-intake`. Other agents, screening, validation, policy, approvals and all writes remain in
 the API. The agent calls the project model using its own Foundry-managed identity and has no transactional
 tools. API calls are stateless (`store=false`), propagate the correlation ID, and validate the returned
 classification in the API. A failed hosted call is logged and shown in the step's tool calls; keyword rules
 still apply. Telemetry message-content capture is disabled in the agent image.
 
-Deploying creates billable Foundry hosted-agent compute and an ACR image. Prerequisites: deploy the platform,
-sign in with Azure CLI, have Foundry Project Manager permissions, permission to build images and create
-registry role assignments, and sufficient hosted-agent and model quota. The script grants the Foundry
-project's system-assigned identity AcrPull on the demo registry for image pulls. Foundry creates the agent
-identity; verify that it can invoke the project model. See
+Deploying creates billable Foundry hosted-agent compute and an ACR image. Prerequisites: sign in with Azure CLI,
+have Foundry Project Manager permissions, permission to build images and create role assignments, and sufficient
+hosted-agent and model quota. The script grants the Foundry project's system-assigned identity AcrPull on the
+demo registry, and grants the agent identity access to the Foundry account. The GitHub Actions service principal
+requires the same permissions. See
 [hosted-agent deployment](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/deploy-hosted-agent)
 and [regional limits](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions).
 
-```powershell
-scripts\deploy-hosted-intake.ps1
-# For an existing r2p-intake agent, create a new version instead:
-scripts\deploy-hosted-intake.ps1 -NewVersion
-```
-
-The script builds the image, registers the agent and waits for the version to become active. A new version
-can receive traffic immediately if the endpoint follows latest; check any pinned endpoint routing in Foundry.
-Before enabling it, invoke the endpoint as an authorized user with a synthetic request:
-
-```powershell
-$o = Get-Content .azure-outputs.json -Raw | ConvertFrom-Json
-$token = az account get-access-token --resource https://ai.azure.com --query accessToken -o tsv
-$inputJson = @{ subject = 'Order'; body = 'Please deliver 10 items'; correlationId = 'smoke-1' } | ConvertTo-Json -Compress
-$body = @{ input = $inputJson; store = $false } | ConvertTo-Json -Compress
-$result = Invoke-RestMethod -Method Post -Uri "$($o.foundryProjectEndpoint)/agents/r2p-intake/endpoint/protocols/openai/responses?api-version=v1" `
-    -Headers @{ Authorization = "Bearer $token"; 'X-Correlation-Id' = 'smoke-1' } -ContentType 'application/json' -Body $body
-$result.output | ConvertTo-Json -Depth 10
-```
-
-Confirm the output contains a classification and the intended model. Then build and deploy the API with
-`scripts\deploy.ps1 -FoundryIntakeAgent r2p-intake` and run the demo scenarios with Foundry enabled. Repeat
-the parameter on subsequent deployments; omit it to roll back to the in-process model call. The hosted agent
-is not deployed or enabled by the ordinary platform deployment. The API identity needs Foundry agent
-invocation permissions at the project; verify RBAC if the call returns 403. Cold starts, the shared model
-quota and hosted-agent compute can affect latency and costs.
+The deployment builds and registers the agent (creating a version when it already exists), waits for it to
+be active, routes its endpoint to that version and verifies a synthetic classification before deploying the
+API. If the smoke test fails, the script attempts to restore the previous endpoint selector when available.
+A version may receive traffic as soon as it is created if the endpoint follows latest. Partial or
+`-SkipBuild` deployments verify the existing endpoint without rebuilding it. To use in-process
+classification instead, explicitly pass `-FoundryIntakeAgent ''` on each deployment. `-SkipApps` does not
+deploy or verify the agent. The API identity needs Foundry agent invocation permissions at the project;
+verify RBAC if the call returns 403. Cold starts, shared model quota and hosted-agent compute affect latency
+and costs.
 
 ### Files
 
@@ -106,7 +89,7 @@ quota and hosted-agent compute can affect latency and costs.
 | `acaLocation` | `location` | Region of the Container Apps environment and apps, if ACA capacity is constrained in `location` |
 | `principalIdUser` | empty | Object id of a user given model access for local testing |
 | `deployApps` | `false` | `false` = platform only; `true` = also the four container apps |
-| `foundryIntakeAgent` | empty | Hosted intake agent name; empty keeps in-process classification |
+| `foundryIntakeAgent` | empty in Bicep; `r2p-intake` in `deploy.ps1` | Hosted intake agent name; empty keeps in-process classification |
 | `webImage`, `apiImage`, `estateImage`, `partnersImage` | empty | Full image references `<acr>.azurecr.io/<name>:<tag>` (required when `deployApps=true`) |
 
 ## Deploy
@@ -124,12 +107,14 @@ scripts\deploy.ps1 -SkipInfra -Only api,web
 scripts\deploy.ps1 -SkipBuild -SkipApps
 ```
 
-`deploy.ps1` is idempotent: it ensures the resource group, deploys `main.bicep` with `deployApps=false`
+`deploy.ps1` ensures the resource group, deploys `main.bicep` with `deployApps=false`
 (deployment `r2p-platform`), builds `services/estate`, `services/partners`, `services/api` and `web` with
-`az acr build` (tag `<git sha>-<timestamp>`; a missing Dockerfile fails the deployment), then
-deploys `main.bicep` again with `deployApps=true` and the image references (deployment `r2p-apps`), prints
+`az acr build` (tag `<git sha>-<timestamp>`; a missing Dockerfile fails the deployment), then builds,
+registers and verifies the hosted intake agent before deploying `main.bicep` again with `deployApps=true`
+and the image references (deployment `r2p-apps`), prints
 `https://<web fqdn>` and smoke-tests `GET /` and `GET /api/health`. Outputs (no secrets) are written to
 `.azure-outputs.json` at the repository root; `scripts\run-local.ps1 -UseFoundry` reads them.
+Each full deployment creates a new hosted-agent version and may incur additional compute costs.
 
 ### GitHub Actions
 
