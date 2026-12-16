@@ -11,7 +11,7 @@ The runnable demo splits the control tower, workflow API, simulated estate and p
 | Component | Folder | Role |
 |----|----|----|
 | Control tower | `web/` | React control tower: live overview and process flow, request queue, step timeline, lines, proposals, approvals, agents, simulated systems, mailbox, assistant, audit, scenario controls; settings flyout and light/dark/system theme |
-| Workflow and API | `services/api/` | State machine, 16 agents, policy engine (profiles, thresholds, autonomy pause), idempotent execution, alerts, audit hash chain, Foundry calls (gpt-4o-mini, gpt-5-mini, Prompt Shields) with deterministic fallbacks |
+| Workflow and API | `services/api/` | State machine, 16 agents, policy engine (profiles, thresholds, autonomy pause), idempotent execution, alerts, audit hash chain, Foundry calls (gpt-5-mini, Prompt Shields) with deterministic fallbacks |
 | Simulated estate | `services/estate/` | SAP-style ERP, CRM, WMS and ITSM with capability endpoints and an MCP server |
 | Partner agents | `services/partners/` | Supplier and carrier agents over A2A, with an MCP-style fallback route |
 | Infrastructure | `infra/`, `scripts/` | Bicep for Azure Container Apps, Microsoft Foundry, ACR and monitoring; deployment and local run scripts |

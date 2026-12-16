@@ -62,26 +62,6 @@ resource project 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' = {
   }
 }
 
-resource gpt4oMini 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
-  parent: account
-  name: 'gpt-4o-mini'
-  sku: {
-    name: 'DataZoneStandard'
-    capacity: 100
-  }
-  properties: {
-    model: {
-      format: 'OpenAI'
-      name: 'gpt-4o-mini'
-      version: '2024-07-18'
-    }
-    versionUpgradeOption: 'NoAutoUpgrade'
-  }
-  dependsOn: [
-    project
-  ]
-}
-
 resource gpt5Mini 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
   parent: account
   name: 'gpt-5-mini'
@@ -98,7 +78,7 @@ resource gpt5Mini 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' 
     versionUpgradeOption: 'NoAutoUpgrade'
   }
   dependsOn: [
-    gpt4oMini
+    project
   ]
 }
 
@@ -132,6 +112,5 @@ output openAiEndpoint string = 'https://${account.name}.openai.azure.com/'
 output cognitiveServicesEndpoint string = 'https://${account.name}.cognitiveservices.azure.com/'
 output projectEndpoint string = 'https://${account.name}.services.ai.azure.com/api/projects/${project.name}'
 output deployments array = [
-  gpt4oMini.name
   gpt5Mini.name
 ]
