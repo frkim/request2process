@@ -1,12 +1,12 @@
 # Request2Process
 
-Request2Process is an accelerator that turns the handling of an incoming request (order, replenishment request, service request, complaint) into an end-to-end agentic flow. The request arrives by email, attachment, Teams or portal; a team of specialised agents understands it, checks it, builds a processing proposal, has it validated by a human when needed, then executes it in the customer's system of record (ERP, CRM, ITSM) and replies to the requester.
+Request2Process is an Order to Cash demonstrator. A request arrives in a simulated inbox with synthetic attachments. The app extracts the order, checks it against a mock ERP, proposes a resolution, and asks for approval when required. It then books the mock order and records a simulated reply. The stock-out scenario compares substitutions, reallocation between sites and split delivery.
 
-The core of the IP is the Order to Cash scenario, already in production or being deployed at several customers. The IP generalises this core into a reusable Request2Process model for other industries and includes, as an extension, stock-out management: when a request cannot be fulfilled, a workflow proposes scenarios (substitution, reallocation between warehouses, split delivery) for a human to decide on.
+The [functional specification](docs/Request2Process%20-%20Functional%20Specification.md), [technical architecture](docs/Request2Process%20-%20Technical%20Specification%20and%20Reference%20Architecture.md) and [implementation plan](docs/Request2Process%20-%20Implementation%20Plan%20for%20Agentic%20Development.md) describe a minimal, single-app design.
 
-## Demonstrator
+## Runnable demo
 
-This repository contains a working MVP demonstrator of the specifications in `docs/`. Every third-party system is simulated with synthetic in-memory data; models run in Microsoft Foundry.
+The runnable demo splits the control tower, workflow API, simulated estate and partner agents into four services on **Azure Container Apps**. The API uses a **Microsoft Entra ID** managed identity to call **Microsoft Foundry**. No database, real messaging channel or customer ERP is connected. Each stateful service keeps synthetic data in memory and reloads its fixtures on restart.
 
 | Component | Folder | Role |
 |----|----|----|
@@ -16,7 +16,7 @@ This repository contains a working MVP demonstrator of the specifications in `do
 | Partner agents | `services/partners/` | Supplier and carrier agents over A2A, with an MCP-style fallback route |
 | Infrastructure | `infra/`, `scripts/` | Bicep for Azure Container Apps, Microsoft Foundry, ACR and monitoring; deployment and local run scripts |
 
-Scenarios S1 to S11 of the functional specification can be run from the **Scenarios** page. The integration contract between components is in `docs/demo/contract.md`.
+Run scenarios S1 to S11 from the **Scenarios** page. The [integration contract](docs/demo/contract.md) lists their expected outcomes and the APIs shared by the services.
 
 ```powershell
 scripts\run-local.ps1 -UseFoundry   # local: web http://localhost:5173, API 18000, estate 18001, partners 18002
