@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Request2Process local run and deployment artefacts
+.local-pids.json
+.local-logs/
+.azure-outputs.json
+**/.venv/
+web/node_modules/
+web/dist/

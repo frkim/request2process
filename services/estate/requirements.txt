@@ -1,0 +1,10 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+pydantic>=2.7,<3
+# mcp 2.x renamed FastMCP to MCPServer; the estate uses the v1 FastMCP API.
+mcp>=1.27,<2
+httpx>=0.27,<1
+pytest>=8,<10
+pytest-asyncio>=0.24,<2
+# Loaded only when APPLICATIONINSIGHTS_CONNECTION_STRING is set.
+azure-monitor-opentelemetry>=1.6,<2
