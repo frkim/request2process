@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="Customer presentation of the Request2Process order-intake demonstrator.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Request2Process | Customer presentation</title>
+  <style>
+    :root{color-scheme:dark;--bg:#06121e;--panel:#102238;--ink:#f4f8fc;--muted:#b1c2d4;--line:#29445b;--cyan:#5be3dc;--blue:#77b7ff;--lime:#a4ecb8;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;overflow-x:clip;background:radial-gradient(ellipse at 0% 12%,#164e5c 0,transparent 34%),radial-gradient(ellipse at 91% 100%,#26336e 0,transparent 36%),var(--bg);color:var(--ink)}
+    a{color:inherit}
+    button{font:inherit}
+    .deck{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;padding:clamp(1rem,3vw,2.4rem)}
+    .top,.controls{width:min(1440px,100%);margin:auto;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+    .brand{display:flex;align-items:center;gap:.7rem;font-size:.82rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#e1edf6}
+    .brand-mark{width:2rem;height:2rem;border-radius:.7rem;background:linear-gradient(135deg,#59ddcb,#5e85ff);box-shadow:0 0 28px #56e3d555}
+    .top nav{display:flex;gap:.7rem}
+    .top nav a,.control-button,.dot{border:1px solid var(--line);border-radius:999px;background:#0b1b2b;color:var(--muted);text-decoration:none;padding:.55rem .85rem;font-size:.78rem}
+    .top nav a:hover,.control-button:hover,.dot:hover{border-color:var(--cyan);color:var(--ink)}
+    .slides{width:min(1440px,100%);margin:auto;position:relative;padding:clamp(2rem,7vh,5rem) 0}
+    .slide{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+    .slide[hidden]{display:none}
+    .eyebrow{display:flex;align-items:center;gap:.6rem;color:var(--cyan);font-size:.77rem;font-weight:750;letter-spacing:.15em;text-transform:uppercase}
+    .eyebrow:before{content:"";width:1.75rem;height:1px;background:currentColor}
+    h1,h2,h3,p{margin-top:0}
+    h1{max-width:1000px;margin:.9rem 0 1.3rem;font-size:clamp(3rem,8vw,7.3rem);line-height:.98;letter-spacing:-.065em}
+    h2{max-width:1080px;margin:.8rem 0 2.2rem;font-size:clamp(2rem,5vw,4.35rem);line-height:1.02;letter-spacing:-.05em}
+    h3{margin-bottom:.55rem;font-size:1.08rem;letter-spacing:-.02em}
+    .lead{max-width:850px;color:#c7d7e5;font-size:clamp(1.12rem,2vw,1.55rem);line-height:1.55}
+    .accent{color:var(--cyan)}
+    .subtle{color:var(--muted)}
+    .cover{min-height:65vh;display:flex;flex-direction:column;justify-content:center;position:relative}
+    .cover:after{content:"";position:absolute;right:6%;top:10%;width:min(34vw,400px);aspect-ratio:1;border:1px solid #69e2dd55;border-radius:50%;box-shadow:0 0 90px #52dbc922,inset 0 0 85px #6baaff20;animation:orbit 24s linear infinite}
+    .cover:before{content:"";position:absolute;right:16%;top:22%;width:min(17vw,205px);aspect-ratio:1;border:1px dashed #85baff88;border-radius:50%;animation:orbit 17s linear infinite reverse}
+    .cover-copy{position:relative;z-index:1}
+    .cover-note{display:inline-flex;gap:.55rem;align-items:center;margin-top:1.5rem;padding:.7rem 1rem;border:1px solid var(--line);border-radius:999px;background:#0b1b2b;color:#d0dfeb;font-size:.85rem}
+    .cover-note i{width:.5rem;height:.5rem;background:var(--lime);border-radius:50%;box-shadow:0 0 15px var(--lime)}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+    .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .card{min-height:190px;padding:1.35rem;border:1px solid var(--line);border-radius:1.15rem;background:linear-gradient(145deg,#142941ee,#0c1b2bee);box-shadow:0 20px 50px #0002;transition:transform .35s,border-color .35s}
+    .card:hover{transform:translateY(-5px);border-color:#5be3dc77}
+    .card .num{display:block;margin-bottom:1.7rem;color:var(--cyan);font-size:.8rem;font-weight:750;letter-spacing:.12em}
+    .card p,.card li{color:var(--muted);line-height:1.55;font-size:.94rem}
+    .flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.6rem;align-items:stretch}
+    .step{position:relative;padding:1.05rem .9rem;border:1px solid var(--line);border-radius:1rem;background:#102238;min-height:150px}
+    .step:not(:last-child):after{content:"";position:absolute;width:.65rem;height:1px;right:-.65rem;top:2rem;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 1.8s ease-in-out infinite alternate}
+    .step b{display:block;margin:.9rem 0 .45rem}
+    .step p{margin:0;color:var(--muted);font-size:.82rem;line-height:1.5}
+    .step-icon{display:grid;place-items:center;width:2.1rem;height:2.1rem;border-radius:.7rem;background:#37cdbd25;color:var(--cyan);font-weight:800}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+    .choice{padding:1.4rem;border:1px solid var(--line);border-radius:1.15rem;background:linear-gradient(145deg,#142941,#0c1b2b);min-height:195px}
+    .choice.featured{border-color:#5be3dc77;box-shadow:0 0 34px #5be3dc12}
+    .choice .num{color:var(--cyan);font-size:.78rem;font-weight:750;letter-spacing:.12em}
+    .choice p{color:var(--muted);line-height:1.6}
+    .guard{display:flex;align-items:flex-start;gap:.8rem;margin-top:1.2rem;padding:1rem 1.1rem;border:1px solid #5be3dc44;border-radius:.9rem;background:#5be3dc10;color:#d8e6ed;line-height:1.55}
+    .guard b{color:var(--cyan);white-space:nowrap}
+    .human{display:grid;grid-template-columns:1.1fr .9fr;gap:1rem;align-items:stretch}
+    .human-card{padding:1.4rem;border:1px solid var(--line);border-radius:1.15rem;background:#0e2032}
+    .human-card p{color:var(--muted);line-height:1.65}
+    .human-card .big{font-size:clamp(1.5rem,3vw,2.5rem);line-height:1.15;letter-spacing:-.04em;color:var(--ink)}
+    .human-steps{display:grid;gap:.7rem}
+    .human-step{display:flex;gap:.8rem;align-items:center;padding:.85rem;border:1px solid var(--line);border-radius:.8rem;background:#12243a}
+    .human-step span{display:grid;place-items:center;flex:none;width:1.8rem;height:1.8rem;border-radius:50%;background:#56dfd524;color:var(--cyan);font-weight:800}
+    .human-step p{margin:0;color:#d0dce8;font-size:.88rem}
+    .discover{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+    .discover div{padding:1rem;border:1px solid var(--line);border-radius:.9rem;background:#102238}
+    .discover strong{display:block;color:var(--cyan);margin-bottom:.35rem}
+    .discover span{color:var(--muted);font-size:.88rem;line-height:1.45}
+    .controls{padding-top:1rem;border-top:1px solid #29445baa}
+    .control-group{display:flex;align-items:center;gap:.5rem}
+    .control-button{cursor:pointer;min-width:2.7rem}
+    .control-button:disabled{opacity:.4;cursor:not-allowed}
+    .dots{display:flex;gap:.35rem;align-items:center}
+    .dot{width:.55rem;height:.55rem;padding:0;cursor:pointer;background:#273d51}
+    .dot[aria-current="true"]{width:1.5rem;background:linear-gradient(90deg,var(--blue),var(--cyan));border-color:transparent}
+    .count{min-width:5.5rem;color:var(--muted);font-size:.8rem;text-align:center;font-variant-numeric:tabular-nums}
+    .sr-only{position:fixed;top:0;left:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    :focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+    @keyframes rise{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes orbit{to{transform:rotate(360deg)}}
+    @keyframes pulse{to{opacity:.4;filter:brightness(1.7)}}
+    @media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.flow{grid-template-columns:repeat(3,minmax(0,1fr))}.step:nth-child(3):after{display:none}.cover:before,.cover:after{opacity:.35}}
+    @media(max-width:560px){.deck{padding:1rem}.top{align-items:flex-start;flex-wrap:wrap}.top nav{flex-direction:row;width:100%;gap:.5rem}.top nav a{text-align:center}.grid,.grid.two,.split,.human,.discover{grid-template-columns:1fr}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.step:nth-child(2n):after{display:none}.step:nth-child(3):after{display:block}.card{min-height:0}.cover{min-height:60vh}.dots{display:none}.controls{gap:.4rem}.control-group{gap:.3rem}.cover:after{right:0;top:15%;width:45vw}.guard{display:block}.guard b{display:block;margin-bottom:.35rem}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+    @media print{body{background:#06121e;-webkit-print-color-adjust:exact;print-color-adjust:exact}.deck{min-height:auto}.top nav,.controls{display:none}.slide[hidden]{display:block!important;page-break-after:always}.slide{min-height:90vh;padding:2rem 0}.cover:before,.cover:after{display:none}}
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <header class="top">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Request2Process <span class="subtle">/ a governed request journey</span></div>
+      <nav aria-label="Presentation links">
+        <a href="/">← Control tower</a>
+        <a href="/presentations/internal.html">Internal deck ↗</a>
+      </nav>
+    </header>
+    <main class="slides" id="slides">
+      <section class="slide cover" aria-roledescription="slide" aria-label="1 of 7">
+        <div class="cover-copy">
+          <div class="eyebrow">A demonstrator for order intake</div>
+          <h1>From business request<br>to <span class="accent">governed action.</span></h1>
+          <p class="lead">See how AI-assisted understanding and clear business controls can work together across an order journey.</p>
+          <div class="cover-note"><i aria-hidden="true"></i> A synthetic, interactive demonstration</div>
+        </div>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="2 of 7" hidden>
+        <div class="eyebrow">The challenge</div>
+        <h2>Turning a request into an order takes more than <span class="accent">reading the message.</span></h2>
+        <div class="grid">
+          <article class="card"><span class="num">01 · UNDERSTAND</span><h3>Find the intent and details</h3><p>Requests and purchase orders can carry product references, quantities and dates in different forms.</p></article>
+          <article class="card"><span class="num">02 · CHECK</span><h3>Build the business context</h3><p>Customer, commercial terms, credit and availability all influence the next step.</p></article>
+          <article class="card"><span class="num">03 · RESOLVE</span><h3>Make exceptions actionable</h3><p>When something does not match, teams need clear reasons, viable options and an accountable decision.</p></article>
+        </div>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="3 of 7" hidden>
+        <div class="eyebrow">The experience</div>
+        <h2>A connected journey, with <span class="accent">the next step in view.</span></h2>
+        <div class="flow" aria-label="Request process stages">
+          <div class="step"><span class="step-icon">01</span><b>Receive</b><p>Start from a sample request.</p></div>
+          <div class="step"><span class="step-icon">02</span><b>Understand</b><p>Identify intent and order details.</p></div>
+          <div class="step"><span class="step-icon">03</span><b>Check</b><p>Validate relevant business rules.</p></div>
+          <div class="step"><span class="step-icon">04</span><b>Compare</b><p>Review options and trade-offs.</p></div>
+          <div class="step"><span class="step-icon">05</span><b>Approve</b><p>Bring people in when required.</p></div>
+          <div class="step"><span class="step-icon">06</span><b>Record</b><p>See the simulated outcome.</p></div>
+        </div>
+        <p class="lead" style="margin-top:1.5rem">The control tower gives teams a shared view of request status, findings, decisions and outcome.</p>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="4 of 7" hidden>
+        <div class="eyebrow">Two stories in one demonstration</div>
+        <h2>See the routine path.<br>Then explore the <span class="accent">exception path.</span></h2>
+        <div class="split">
+          <article class="choice"><span class="num">ORDER INTAKE</span><h3>Validate a clean request</h3><p>Check a synthetic order against customer, contract, credit and inventory data. Follow it through to a mock order and a recorded acknowledgement.</p></article>
+          <article class="choice featured"><span class="num">STOCK-OUT</span><h3>Understand the choices</h3><p>Review a shortage and compare feasible supply alternatives with their expected cost and lead-time trade-offs. A person reviews the proposal before it can proceed.</p></article>
+        </div>
+        <div class="guard"><b>Designed for clarity</b><span>Every action in the demonstration is simulated. The outbox records a draft or acknowledgement; it does not send anything to a customer.</span></div>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="5 of 7" hidden>
+        <div class="eyebrow">A practical role for AI</div>
+        <h2>Let AI help with language.<br>Keep <span class="accent">business decisions governed.</span></h2>
+        <div class="human">
+          <div class="human-card"><p class="big">Useful assistance.<br><span class="accent">Clear accountability.</span></p><p>AI can help interpret a request and explain options. Application rules check the proposal, and a person reviews the exceptions that require approval.</p></div>
+          <div class="human-steps">
+            <div class="human-step"><span>1</span><p>Interpret the request and organize its details.</p></div>
+            <div class="human-step"><span>2</span><p>Validate against business data and policy.</p></div>
+            <div class="human-step"><span>3</span><p>Review, approve or reject when required.</p></div>
+            <div class="human-step"><span>4</span><p>Record only the validated simulated action.</p></div>
+          </div>
+        </div>
+        <div class="guard"><b>Control by design</b><span>The model cannot approve an order or write to a system of record. A hard business block remains a block.</span></div>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="6 of 7" hidden>
+        <div class="eyebrow">Explore the control tower</div>
+        <h2>Follow the work, not just the <span class="accent">AI response.</span></h2>
+        <div class="grid two">
+          <article class="card"><span class="num">SEE THE PROCESS</span><h3>Status and exceptions</h3><p>Track each request, its checks, findings and current state in one place.</p></article>
+          <article class="card"><span class="num">UNDERSTAND THE DECISION</span><h3>Options and review</h3><p>Inspect supporting context and trade-offs; see when a human decision is needed.</p></article>
+          <article class="card"><span class="num">TRACE THE OUTCOME</span><h3>Decision trail</h3><p>Review proposal changes, approvals and recorded simulated execution.</p></article>
+          <article class="card"><span class="num">REPEAT THE STORY</span><h3>Reset and replay</h3><p>Return to seeded examples for a consistent, repeatable demonstration.</p></article>
+        </div>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="7 of 7" hidden>
+        <div class="eyebrow">A starting point for conversation</div>
+        <h2>Shape the next step around <span class="accent">your process.</span></h2>
+        <p class="lead">A focused discovery conversation can help determine where this pattern fits—and what a real solution would need.</p>
+        <div class="discover" style="margin-top:1.5rem">
+          <div><strong>Request landscape</strong><span>Which requests, channels, document formats and languages matter?</span></div>
+          <div><strong>Business rules</strong><span>Which checks are mandatory? Where must a person decide?</span></div>
+          <div><strong>Systems and ownership</strong><span>What systems, data and integration constraints shape the process?</span></div>
+          <div><strong>Value baseline</strong><span>What are current volumes, handling effort and exception costs?</span></div>
+        </div>
+        <div class="guard"><b>Scope matters</b><span>This demonstrator uses synthetic data and simulated systems. It does not connect to live channels or systems, and it makes no production, security certification or ROI claim.</span></div>
+      </section>
+    </main>
+    <footer class="controls">
+      <div class="control-group"><button class="control-button" id="prev" type="button" aria-label="Previous slide">←</button><button class="control-button" id="next" type="button" aria-label="Next slide">→</button><span class="count" id="count" aria-hidden="true">01 / 07</span></div>
+      <nav class="dots" id="dots" aria-label="Slide navigation"></nav>
+      <div class="control-group"><span class="sr-only" id="announcement" aria-live="polite"></span><button class="control-button" id="fullscreen" type="button" aria-label="Enter full screen">⛶</button></div>
+    </footer>
+  </div>
+  <script>
+    (() => {
+      const slides = [...document.querySelectorAll('.slide')];
+      const dots = document.getElementById('dots');
+      const count = document.getElementById('count');
+      const announcement = document.getElementById('announcement');
+      const previous = document.getElementById('prev');
+      const next = document.getElementById('next');
+      let current = 0;
+      const titles = slides.map((slide) => {
+        const heading = slide.querySelector('h1,h2');
+        const copy = heading.cloneNode(true);
+        copy.querySelectorAll('br').forEach((lineBreak) => lineBreak.replaceWith(' '));
+        const title = copy.textContent.replace(/\s+/g, ' ').trim();
+        heading.setAttribute('aria-label', title);
+        return title;
+      });
+      slides.forEach((slide, i) => {
+        const button = document.createElement('button');
+        button.className = 'dot';
+        button.type = 'button';
+        button.setAttribute('aria-label', `Go to slide ${i + 1}: ${titles[i]}`);
+        button.addEventListener('click', () => show(i));
+        dots.append(button);
+      });
+      const dotButtons = [...dots.children];
+      function show(index) {
+        current = Math.max(0, Math.min(index, slides.length - 1));
+        slides.forEach((slide, i) => {
+          slide.hidden = i !== current;
+          slide.setAttribute('aria-label', `${i + 1} of ${slides.length}`);
+        });
+        dotButtons.forEach((button, i) => {
+          if (i === current) button.setAttribute('aria-current', 'true');
+          else button.removeAttribute('aria-current');
+        });
+        count.textContent = `${String(current + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+        announcement.textContent = `Slide ${current + 1} of ${slides.length}: ${titles[current]}`;
+        previous.disabled = current === 0;
+        next.disabled = current === slides.length - 1;
+      }
+      previous.addEventListener('click', () => show(current - 1));
+      next.addEventListener('click', () => show(current + 1));
+      document.addEventListener('keydown', (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') { event.preventDefault(); show(current + 1); }
+        if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); show(current - 1); }
+        if (event.key === 'Home') show(0);
+        if (event.key === 'End') show(slides.length - 1);
+      });
+      document.getElementById('fullscreen').addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else await document.exitFullscreen();
+        button.setAttribute('aria-label', document.fullscreenElement ? 'Exit full screen' : 'Enter full screen');
+      });
+      show(0);
+    })();
+  </script>
+</body>
+</html>
