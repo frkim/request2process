@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="Internal briefing deck for the Request2Process demonstrator.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Request2Process | Internal briefing</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07111f;--panel:#101d31;--ink:#f4f7fc;--muted:#a9b8cb;--line:#263851;--cyan:#62e1e5;--violet:#a99bff;--green:#7ce6b2;--orange:#ffbf78;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;overflow-x:clip;background:radial-gradient(ellipse at 10% 0%,#23386b 0,transparent 38%),radial-gradient(ellipse at 92% 84%,#123b4c 0,transparent 32%),var(--bg);color:var(--ink)}
+    a{color:inherit}
+    button{font:inherit}
+    .deck{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;padding:clamp(1rem,3vw,2.4rem)}
+    .top,.controls{width:min(1440px,100%);margin:auto;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+    .brand{display:flex;align-items:center;gap:.7rem;font-size:.82rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#dce7f8}
+    .brand-mark{width:2rem;height:2rem;border-radius:.7rem;background:linear-gradient(135deg,#8274ff,#4be0d5);box-shadow:0 0 28px #58ded455}
+    .top nav{display:flex;gap:.7rem}
+    .top nav a,.control-button,.dot{border:1px solid var(--line);border-radius:999px;background:#0d1929;color:var(--muted);text-decoration:none;padding:.55rem .85rem;font-size:.78rem}
+    .top nav a:hover,.control-button:hover,.dot:hover{border-color:var(--cyan);color:var(--ink)}
+    .slides{width:min(1440px,100%);margin:auto;position:relative;padding:clamp(2rem,7vh,5rem) 0}
+    .slide{animation:appear .55s cubic-bezier(.2,.7,.2,1) both}
+    .slide[hidden]{display:none}
+    .eyebrow{display:flex;align-items:center;gap:.6rem;color:var(--cyan);font-size:.77rem;font-weight:750;letter-spacing:.15em;text-transform:uppercase}
+    .eyebrow:before{content:"";width:1.75rem;height:1px;background:currentColor}
+    h1,h2,h3,p{margin-top:0}
+    h1{max-width:1000px;margin:.9rem 0 1.3rem;font-size:clamp(3rem,8vw,7.3rem);line-height:.98;letter-spacing:-.065em}
+    h2{max-width:1080px;margin:.8rem 0 2.2rem;font-size:clamp(2rem,5vw,4.35rem);line-height:1.02;letter-spacing:-.05em}
+    h3{margin-bottom:.55rem;font-size:1.08rem;letter-spacing:-.02em}
+    .lead{max-width:800px;color:#c0ccdc;font-size:clamp(1.12rem,2vw,1.55rem);line-height:1.55}
+    .accent{color:var(--cyan)}
+    .subtle{color:var(--muted)}
+    .cover{min-height:65vh;display:flex;flex-direction:column;justify-content:center;position:relative}
+    .cover:after{content:"";position:absolute;right:5%;top:10%;width:min(35vw,410px);aspect-ratio:1;border:1px solid #6be4e544;border-radius:50%;box-shadow:0 0 90px #6be4e522,inset 0 0 80px #7b70ff1b;animation:orbit 22s linear infinite}
+    .cover:before{content:"";position:absolute;right:15%;top:21%;width:min(18vw,220px);aspect-ratio:1;border:1px dashed #9d95ff88;border-radius:50%;animation:orbit 16s linear infinite reverse}
+    .cover-copy{position:relative;z-index:1}
+    .cover-note{display:inline-flex;gap:.55rem;align-items:center;margin-top:1.5rem;padding:.7rem 1rem;border:1px solid var(--line);border-radius:999px;background:#0c1a2a;color:#c5d3e4;font-size:.85rem}
+    .cover-note i{width:.5rem;height:.5rem;background:var(--green);border-radius:50%;box-shadow:0 0 15px var(--green)}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+    .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .card{min-height:190px;padding:1.35rem;border:1px solid var(--line);border-radius:1.15rem;background:linear-gradient(145deg,#132239eF,#0d1929eF);box-shadow:0 20px 50px #0002;transition:transform .35s,border-color .35s}
+    .card:hover{transform:translateY(-5px);border-color:#62e1e577}
+    .card .num{display:block;margin-bottom:1.7rem;color:var(--cyan);font-size:.8rem;font-weight:750;letter-spacing:.12em}
+    .card p,.card li{color:var(--muted);line-height:1.55;font-size:.94rem}
+    .card ul{padding-left:1.1rem;margin-bottom:0}
+    .flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.6rem;align-items:stretch}
+    .step{position:relative;padding:1.05rem .9rem;border:1px solid var(--line);border-radius:1rem;background:#101d31;min-height:150px}
+    .step:not(:last-child):after{content:"";position:absolute;width:.65rem;height:1px;right:-.65rem;top:2rem;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:glow 1.8s ease-in-out infinite alternate}
+    .step b{display:block;margin:.9rem 0 .45rem}
+    .step p{margin:0;color:var(--muted);font-size:.82rem;line-height:1.5}
+    .step-icon{display:grid;place-items:center;width:2.1rem;height:2.1rem;border-radius:.7rem;background:#4b61a333;color:var(--cyan);font-weight:800}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+    .lane{padding:1.4rem;border:1px solid var(--line);border-radius:1.15rem;background:#0c192a}
+    .lane.agent{background:linear-gradient(135deg,#18254c,#0d192b);border-color:#9388ff55}
+    .lane.app{background:linear-gradient(135deg,#103c42,#0d192b);border-color:#62e1e555}
+    .lane ul{padding-left:1.15rem;color:var(--muted);line-height:1.85}
+    .tag{display:inline-flex;margin:.15rem .25rem .15rem 0;padding:.36rem .62rem;border:1px solid var(--line);border-radius:999px;color:#d4deeb;font-size:.76rem}
+    .architecture{display:grid;grid-template-columns:1.1fr auto 1fr auto 1.15fr;align-items:center;gap:.7rem}
+    .arch-box{padding:1.15rem;border:1px solid #36506e;border-radius:1rem;background:linear-gradient(145deg,#152641,#101b2c);min-height:155px}
+    .arch-box strong{display:block;margin-bottom:.6rem;color:var(--cyan)}
+    .arch-box p{margin:0;color:var(--muted);font-size:.85rem;line-height:1.5}
+    .arrow{color:var(--cyan);font-size:1.5rem;animation:glow 1.5s ease-in-out infinite alternate}
+    .callout{margin-top:1.25rem;padding:1rem 1.2rem;border-left:3px solid var(--orange);border-radius:.35rem;background:#f7b76d14;color:#e3d2bc;line-height:1.55}
+    .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+    .metric{padding:1rem 1.15rem;border:1px solid var(--line);border-radius:1rem;background:#101d31}
+    .metric strong{display:block;color:var(--cyan);font-size:1.1rem;margin-bottom:.35rem}
+    .metric span{color:var(--muted);font-size:.86rem;line-height:1.45}
+    .controls{padding-top:1rem;border-top:1px solid #263851aa}
+    .control-group{display:flex;align-items:center;gap:.5rem}
+    .control-button{cursor:pointer;min-width:2.7rem}
+    .control-button:disabled{opacity:.4;cursor:not-allowed}
+    .dots{display:flex;gap:.35rem;align-items:center}
+    .dot{width:.55rem;height:.55rem;padding:0;cursor:pointer;background:#27384f}
+    .dot[aria-current="true"]{width:1.5rem;background:linear-gradient(90deg,var(--violet),var(--cyan));border-color:transparent}
+    .count{min-width:5.5rem;color:var(--muted);font-size:.8rem;text-align:center;font-variant-numeric:tabular-nums}
+    .sr-only{position:fixed;top:0;left:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    :focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+    @keyframes appear{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes orbit{to{transform:rotate(360deg)}}
+    @keyframes glow{to{opacity:.42;filter:brightness(1.6)}}
+    @media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.flow{grid-template-columns:repeat(3,minmax(0,1fr))}.step:nth-child(3):after{display:none}.architecture{grid-template-columns:1fr}.arrow{transform:rotate(90deg);text-align:center}.cover:before,.cover:after{opacity:.35}}
+    @media(max-width:560px){.deck{padding:1rem}.top{align-items:flex-start;flex-wrap:wrap}.top nav{flex-direction:row;width:100%;gap:.5rem}.top nav a{text-align:center}.grid,.grid.two,.split,.metrics{grid-template-columns:1fr}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.step:nth-child(2n):after{display:none}.step:nth-child(3):after{display:block}.card{min-height:0}.cover{min-height:60vh}.dots{display:none}.controls{gap:.4rem}.control-group{gap:.3rem}.cover:after{right:0;top:15%;width:45vw}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+    @media print{body{background:#07111f;-webkit-print-color-adjust:exact;print-color-adjust:exact}.deck{min-height:auto}.top nav,.controls{display:none}.slide[hidden]{display:block!important;page-break-after:always}.slide{min-height:90vh;padding:2rem 0}.cover:before,.cover:after{display:none}}
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <header class="top">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Request2Process <span class="subtle">/ internal briefing</span></div>
+      <nav aria-label="Presentation links">
+        <a href="/">← Control tower</a>
+        <a href="/presentations/customer.html">Customer deck ↗</a>
+      </nav>
+    </header>
+    <main class="slides" id="slides">
+      <section class="slide cover" aria-roledescription="slide" aria-label="1 of 8">
+        <div class="cover-copy">
+          <div class="eyebrow">Internal · demonstrator briefing</div>
+          <h1>From request<br>to <span class="accent">governed action.</span></h1>
+          <p class="lead">A repeatable Order to Cash story that shows where AI helps, where rules decide, and where a person stays in control.</p>
+          <div class="cover-note"><i aria-hidden="true"></i> Synthetic scenarios · simulated systems · no external writes</div>
+        </div>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="2 of 8" hidden>
+        <div class="eyebrow">01 · The opportunity</div>
+        <h2>Requests arrive as language.<br><span class="accent">Operations need decisions.</span></h2>
+        <div class="grid">
+          <article class="card"><span class="num">01 / INTAKE</span><h3>Unstructured inputs</h3><p>Purchase orders arrive in message bodies and attachments, with fields that must be understood and matched.</p></article>
+          <article class="card"><span class="num">02 / COMPLEXITY</span><h3>Checks span domains</h3><p>Customer, contract price, credit and inventory context all shape what can safely happen next.</p></article>
+          <article class="card"><span class="num">03 / EXCEPTIONS</span><h3>Exceptions need judgment</h3><p>Price variances and stock-outs make alternatives, evidence and accountable review important.</p></article>
+        </div>
+        <div class="callout"><strong>Positioning:</strong> assisted processing and earlier exception visibility are hypotheses to validate with customers—not measured savings or a deployment guarantee.</div>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="3 of 8" hidden>
+        <div class="eyebrow">02 · The experience</div>
+        <h2>One request. A visible, <span class="accent">explainable journey.</span></h2>
+        <div class="flow" aria-label="Request process stages">
+          <div class="step"><span class="step-icon">01</span><b>Receive</b><p>Choose a synthetic inbox request.</p></div>
+          <div class="step"><span class="step-icon">02</span><b>Interpret</b><p>Classify and extract fields with evidence.</p></div>
+          <div class="step"><span class="step-icon">03</span><b>Validate</b><p>Check customer, terms, credit and stock.</p></div>
+          <div class="step"><span class="step-icon">04</span><b>Propose</b><p>Compare feasible options and trade-offs.</p></div>
+          <div class="step"><span class="step-icon">05</span><b>Decide</b><p>Route exceptions to in-app review.</p></div>
+          <div class="step"><span class="step-icon">06</span><b>Execute</b><p>Record a mock order and draft a reply.</p></div>
+        </div>
+        <p class="lead" style="margin-top:1.5rem">The control tower exposes status, evidence, decisions and the outcome—not just a chat response.</p>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="4 of 8" hidden>
+        <div class="eyebrow">03 · The operating model</div>
+        <h2><span class="accent">AI assists.</span> Application rules govern.</h2>
+        <div class="split">
+          <article class="lane agent"><span class="tag">AI-assisted</span><h3>Interpret and explain</h3><ul><li>Classify incoming requests</li><li>Extract structured fields</li><li>Explain validated options</li><li>Draft a simulated response</li></ul></article>
+          <article class="lane app"><span class="tag">Deterministic application</span><h3>Validate and act</h3><ul><li>Check business rules and policy</li><li>Route required human review</li><li>Revalidate edits and approvals</li><li>Control and deduplicate mock writes</li></ul></article>
+        </div>
+        <div class="callout">No model approves a proposal, bypasses a hard block, or writes to a system of record. Only validated application execution can create the mock order.</div>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="5 of 8" hidden>
+        <div class="eyebrow">04 · Two demo scenarios</div>
+        <h2>Start with a clean order.<br><span class="accent">Then make the exception visible.</span></h2>
+        <div class="grid two">
+          <article class="card"><span class="num">UC1 · ORDER INTAKE</span><h3>Validate and book</h3><p>A synthetic purchase order is checked against the mock customer, contract, credit and inventory records.</p><p><strong>Show:</strong> one mock booking and a recorded acknowledgement in the demo outbox.</p></article>
+          <article class="card"><span class="num">UC2 · STOCK-OUT</span><h3>Compare before deciding</h3><p>Inspect a seeded shortage, price variances and obsolete reference. Compare sourcing, split-delivery and compatible-substitution options.</p><p><strong>Show:</strong> proposal review, revalidation, approval and the simulated confirmation.</p></article>
+        </div>
+        <div class="callout">Every stock-out alternative requires approval. Feasibility depends on seeded inventory; present only options the demo actually shows.</div>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="6 of 8" hidden>
+        <div class="eyebrow">05 · The demonstrator architecture</div>
+        <h2>Separate the <span class="accent">proposal</span> from execution.</h2>
+        <div class="architecture" aria-label="Logical demonstrator components">
+          <div class="arch-box"><strong>Control tower</strong><p>Inbox, request details, approvals, audit, scenarios and outbox.</p></div><div class="arrow" aria-hidden="true">→</div>
+          <div class="arch-box"><strong>Workflow + policy</strong><p>Orchestrates steps, validates outputs, applies approval rules and controls writes.</p></div><div class="arrow" aria-hidden="true">→</div>
+          <div class="arch-box"><strong>Simulated estate</strong><p>ERP, CRM, WMS and ITSM records, plus supplier and carrier agents.</p></div>
+        </div>
+        <div class="callout"><strong>AI assistance:</strong> Microsoft Foundry supports classification, extraction, explanations and drafts. The model does not own business state or execution.</div>
+        <p class="subtle" style="margin-top:1rem">State and seeded records are synthetic and in memory; reset restores the repeatable starting point.</p>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="7 of 8" hidden>
+        <div class="eyebrow">06 · Trust and demo boundaries</div>
+        <h2>Be precise about <span class="accent">what is—and isn't—real.</span></h2>
+        <div class="grid two">
+          <article class="card"><span class="num">IN THE DEMO</span><h3>Observable proof points</h3><ul><li>Deterministic checks and approval routing</li><li>Proposal revisions and decision trail</li><li>Mock booking and simulated outbox</li><li>Session-level counts and processing time</li></ul></article>
+          <article class="card"><span class="num">NOT A CLAIM</span><h3>Explicit boundaries</h3><ul><li>No live customer data or channels</li><li>No connection to real systems of record</li><li>No production durability or SLA</li><li>No measured customer ROI</li></ul></article>
+        </div>
+        <div class="callout">Session metrics describe the demonstration only. Do not frame indicative historical value assumptions as results delivered by this build.</div>
+      </section>
+      <section class="slide" aria-roledescription="slide" aria-label="8 of 8" hidden>
+        <div class="eyebrow">07 · Suggested close</div>
+        <h2>Turn the demonstration into <span class="accent">discovery.</span></h2>
+        <div class="metrics">
+          <div class="metric"><strong>Request mix</strong><span>Volumes, formats, languages and percentage of clean vs. exception cases.</span></div>
+          <div class="metric"><strong>Decision policy</strong><span>Approval thresholds, non-negotiable controls and accountability.</span></div>
+          <div class="metric"><strong>Business context</strong><span>Current handling time, systems landscape and a customer-validated baseline.</span></div>
+        </div>
+        <p class="lead" style="margin-top:2rem">Next step: agree a bounded process, data-free discovery workshop and a value model grounded in the customer's own inputs.</p>
+      </section>
+    </main>
+    <footer class="controls">
+      <div class="control-group"><button class="control-button" id="prev" type="button" aria-label="Previous slide">←</button><button class="control-button" id="next" type="button" aria-label="Next slide">→</button><span class="count" id="count" aria-hidden="true">01 / 08</span></div>
+      <nav class="dots" id="dots" aria-label="Slide navigation"></nav>
+      <div class="control-group"><span class="sr-only" id="announcement" aria-live="polite"></span><button class="control-button" id="fullscreen" type="button" aria-label="Enter full screen">⛶</button></div>
+    </footer>
+  </div>
+  <script>
+    (() => {
+      const slides = [...document.querySelectorAll('.slide')];
+      const dots = document.getElementById('dots');
+      const count = document.getElementById('count');
+      const announcement = document.getElementById('announcement');
+      const previous = document.getElementById('prev');
+      const next = document.getElementById('next');
+      let current = 0;
+      const titles = slides.map((slide) => {
+        const heading = slide.querySelector('h1,h2');
+        const copy = heading.cloneNode(true);
+        copy.querySelectorAll('br').forEach((lineBreak) => lineBreak.replaceWith(' '));
+        const title = copy.textContent.replace(/\s+/g, ' ').trim();
+        heading.setAttribute('aria-label', title);
+        return title;
+      });
+      slides.forEach((slide, i) => {
+        const button = document.createElement('button');
+        button.className = 'dot';
+        button.type = 'button';
+        button.setAttribute('aria-label', `Go to slide ${i + 1}: ${titles[i]}`);
+        button.addEventListener('click', () => show(i));
+        dots.append(button);
+      });
+      const dotButtons = [...dots.children];
+      function show(index) {
+        current = Math.max(0, Math.min(index, slides.length - 1));
+        slides.forEach((slide, i) => {
+          slide.hidden = i !== current;
+          slide.setAttribute('aria-label', `${i + 1} of ${slides.length}`);
+        });
+        dotButtons.forEach((button, i) => {
+          if (i === current) button.setAttribute('aria-current', 'true');
+          else button.removeAttribute('aria-current');
+        });
+        count.textContent = `${String(current + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+        announcement.textContent = `Slide ${current + 1} of ${slides.length}: ${titles[current]}`;
+        previous.disabled = current === 0;
+        next.disabled = current === slides.length - 1;
+      }
+      previous.addEventListener('click', () => show(current - 1));
+      next.addEventListener('click', () => show(current + 1));
+      document.addEventListener('keydown', (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') { event.preventDefault(); show(current + 1); }
+        if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); show(current - 1); }
+        if (event.key === 'Home') show(0);
+        if (event.key === 'End') show(slides.length - 1);
+      });
+      document.getElementById('fullscreen').addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else await document.exitFullscreen();
+        button.setAttribute('aria-label', document.fullscreenElement ? 'Exit full screen' : 'Enter full screen');
+      });
+      show(0);
+    })();
+  </script>
+</body>
+</html>

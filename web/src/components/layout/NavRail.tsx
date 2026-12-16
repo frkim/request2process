@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Bot, ChevronsLeft, ChevronsRight, ClipboardCheck, Database, FlaskConical, LayoutDashboard, ListChecks, Mail, MessagesSquare, ScrollText } from 'lucide-react'
+import { Bot, ChevronsLeft, ChevronsRight, ClipboardCheck, Database, FlaskConical, LayoutDashboard, ListChecks, Mail, MessagesSquare, Presentation, ScrollText } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useUi } from '../../store/ui'
 import { useLive } from '../../store/live'
@@ -8,6 +8,7 @@ import { useT } from '../../i18n'
 import { cx } from '../../utils/format'
 
 interface Item { to: string; key: string; icon: ReactNode; badge?: number }
+interface PresentationLink { href: string; key: string; icon: ReactNode }
 
 export function NavRail() {
   const t = useT()
@@ -15,6 +16,10 @@ export function NavRail() {
   const toggle = useUi((s) => s.toggleNav)
   const requests = useLive((s) => s.requests)
   const approvals = Object.values(requests).filter((r) => r.state === 'AwaitingApproval' || r.state === 'Escalated' || r.state === 'Failed').length
+  const presentations: PresentationLink[] = [
+    { href: '/presentations/internal.html', key: 'nav.internalDeck', icon: <Presentation className="size-[18px]" /> },
+    { href: '/presentations/customer.html', key: 'nav.customerDeck', icon: <Presentation className="size-[18px]" /> },
+  ]
   const items: Item[] = [
     { to: '/', key: 'nav.overview', icon: <LayoutDashboard className="size-[18px]" /> },
     { to: '/requests', key: 'nav.requests', icon: <ListChecks className="size-[18px]" /> },
@@ -65,6 +70,18 @@ export function NavRail() {
             </NavLink>
           </li>
         ))}
+        {presentations.map((link) => (
+          <li key={link.href}>
+            <a
+              href={link.href}
+              title={collapsed ? t(link.key) : undefined}
+              className="group relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium text-subtle transition-colors hover:bg-surface-2 hover:text-fg"
+            >
+              <span className="relative shrink-0">{link.icon}</span>
+              {!collapsed && <span className="relative truncate">{t(link.key)}</span>}
+            </a>
+          </li>
+        ))}
       </ul>
       <div className="px-2">
         <button type="button" onClick={toggle} aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
@@ -83,12 +100,22 @@ export function MobileNav() {
     ['/', 'nav.overview'], ['/requests', 'nav.requests'], ['/approvals', 'nav.approvals'], ['/agents', 'nav.agents'], ['/systems', 'nav.systems'],
     ['/mailbox', 'nav.mailbox'], ['/assistant', 'nav.assistant'], ['/audit', 'nav.audit'], ['/scenarios', 'nav.scenarios'],
   ] as const
+  const presentations: PresentationLink[] = [
+    { href: '/presentations/internal.html', key: 'nav.internalDeck', icon: <Presentation className="size-4" /> },
+    { href: '/presentations/customer.html', key: 'nav.customerDeck', icon: <Presentation className="size-4" /> },
+  ]
   return (
     <nav aria-label="Main (mobile)" className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2 md:hidden">
       {links.map(([to, key]) => (
         <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => cx('shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium', isActive ? 'bg-indigo-500/12 text-accent' : 'text-subtle')}>
           {t(key)}
         </NavLink>
+      ))}
+      {presentations.map((link) => (
+        <a key={link.href} href={link.href} className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-subtle">
+          {link.icon}
+          {t(link.key)}
+        </a>
       ))}
     </nav>
   )
