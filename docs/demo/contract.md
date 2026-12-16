@@ -33,7 +33,7 @@ sets `registry=https://packagefeedproxy.microsoft.io/npm/`.
 | `FOUNDRY_OPENAI_ENDPOINT` | api | unset (LLM disabled, deterministic fallbacks) | `https://<account>.openai.azure.com/` |
 | `FOUNDRY_ENDPOINT` | api | unset | `https://<account>.cognitiveservices.azure.com/` (Prompt Shields) |
 | `FOUNDRY_PROJECT_ENDPOINT` | api | unset | `https://<account>.services.ai.azure.com/api/projects/<project>` |
-| `FOUNDRY_INTAKE_AGENT` | api | unset (in-process classification) | optional Foundry hosted agent name |
+| `FOUNDRY_INTAKE_AGENT` | api | unset (in-process classification) | `r2p-intake` by default; empty selects in-process classification |
 | `MODEL_SMALL` / `MODEL_STANDARD` / `MODEL_REASONING` | api | `gpt-5-mini` / `gpt-5-mini` / `gpt-5-mini` | deployment names |
 | `AZURE_CLIENT_ID` | api | unset (DefaultAzureCredential uses az login) | client id of the user-assigned identity |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | all back ends | unset | from Application Insights |
@@ -41,7 +41,7 @@ sets `registry=https://packagefeedproxy.microsoft.io/npm/`.
 
 Authentication to Foundry uses Entra ID only (`DefaultAzureCredential`, scope
 `https://cognitiveservices.azure.com/.default`); no API keys anywhere.
-Hosted intake uses the project endpoint and `https://ai.azure.com/.default`; if enabled but unavailable,
+Hosted intake uses the project endpoint and `https://ai.azure.com/.default`; if configured but unavailable,
 classification falls back to keyword rules and records the failed call. The hosted agent has no write tools.
 
 ### Cross-cutting HTTP rules
