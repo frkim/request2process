@@ -118,8 +118,7 @@ if (-not $SkipBuild) {
         $svc = $services[$name]
         $context = Join-Path $repoRoot $svc.Context
         if (-not (Test-Path (Join-Path $context 'Dockerfile'))) {
-            Write-Warning "Skipping '$name': $($svc.Context)\Dockerfile not found."
-            continue
+            throw "Cannot build '$name': $($svc.Context)\Dockerfile not found."
         }
         if (-not (Test-Path (Join-Path $context '.dockerignore'))) {
             Write-Warning "$($svc.Context) has no .dockerignore; local folders such as .venv or node_modules will be uploaded."
@@ -165,8 +164,7 @@ foreach ($name in $services.Keys) { Write-Host ("  {0,-9} {1}" -f $name, $(if ($
 
 $missing = @($services.Keys | Where-Object { -not $images.ContainsKey($_) })
 if ($missing.Count -gt 0) {
-    Write-Warning "No image available for: $($missing -join ', '). Container apps are not deployed; build them first."
-    return
+    throw "No image available for: $($missing -join ', '). Container apps are not deployed; build them first."
 }
 
 Write-Step 'Deploying container apps (deployApps=true)'
@@ -178,7 +176,8 @@ $webUrl = $outputs.webUrl
 Write-Host "`nWeb URL: $webUrl" -ForegroundColor Green
 
 # --- 5. Smoke test --------------------------------------------------------------------------------
-if ($SkipSmokeTest -or -not $webUrl) { return }
+if ($SkipSmokeTest) { return }
+if (-not $webUrl) { throw 'Deployment did not return a web URL for the smoke test.' }
 
 function Test-Endpoint([string]$Url, [int]$TimeoutSeconds = 300) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)

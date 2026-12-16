@@ -61,10 +61,27 @@ scripts\deploy.ps1 -SkipBuild -SkipApps
 
 `deploy.ps1` is idempotent: it ensures the resource group, deploys `main.bicep` with `deployApps=false`
 (deployment `r2p-platform`), builds `services/estate`, `services/partners`, `services/api` and `web` with
-`az acr build` (tag `<git sha>-<timestamp>`; a missing folder or Dockerfile is skipped with a warning), then
+`az acr build` (tag `<git sha>-<timestamp>`; a missing Dockerfile fails the deployment), then
 deploys `main.bicep` again with `deployApps=true` and the image references (deployment `r2p-apps`), prints
 `https://<web fqdn>` and smoke-tests `GET /` and `GET /api/health`. Outputs (no secrets) are written to
 `.azure-outputs.json` at the repository root; `scripts\run-local.ps1 -UseFoundry` reads them.
+
+### GitHub Actions
+
+The [build and deploy workflow](../.github/workflows/deploy.yml) runs on pushes to `main` and can also
+be started manually from the Actions tab. It builds all four images with ACR Tasks, deploys the platform
+and apps, and runs the script's smoke tests. Deployments use process-local state, which is lost on restart.
+
+Configure the repository secret `AZURE_CREDENTIALS` as the JSON credentials of an Azure service principal,
+with `clientId`, `clientSecret`, `subscriptionId`, and `tenantId`. The workflow uses that subscription,
+not the local script's default subscription. The principal needs permission to create or update the
+resource group and its resources, run ACR Tasks, and create role assignments (including AcrPull and
+Foundry roles); resource group creation requires subscription-scope permission. Register the required
+Azure resource providers and ensure the subscription has sufficient regional quota.
+
+Optional repository variables `AZURE_RESOURCE_GROUP`, `AZURE_LOCATION`, and `AZURE_ACA_LOCATION`
+override the defaults `rg-request2process-demo`, `swedencentral`, and `francecentral`, respectively.
+Changing an existing Container Apps environment's region requires recreating it.
 
 Manual equivalent of the platform step:
 
