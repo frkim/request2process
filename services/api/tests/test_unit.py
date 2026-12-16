@@ -1,17 +1,41 @@
 """Unit tests: state machine, policy routing, roles, audit chain, NL edit, safety, duplicates, extraction."""
 import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import policy, scenarios
+from app import config, policy, scenarios
 from app.agents import approval, extraction, intake
 from app.agents.common import add_finding
 from app.audit import AuditLog
+from app.foundry import Foundry
 from app.main import app
 from app.models import Message, ProposalOption, Request, Requester, RequestLine
 from app.statemachine import IllegalTransition, can_transition, check
 from app.store import store
+
+
+@pytest.mark.parametrize("tier,json_mode", [("small", True), ("standard", True), ("standard", False)])
+def test_gpt5_chat_parameters(monkeypatch, tier, json_mode):
+    create = AsyncMock(return_value=SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content='{"ok": true}' if json_mode else "ok"))],
+        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5),
+    ))
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    foundry = Foundry()
+    monkeypatch.setattr(foundry, "_get_client", lambda: client)
+    monkeypatch.setitem(config.MODELS, tier, "gpt-5-mini")
+
+    text, model, _, _ = asyncio.run(foundry._chat(tier, [{"role": "user", "content": "test"}], 150, json_mode))
+
+    kwargs = create.await_args.kwargs
+    assert model == "gpt-5-mini"
+    assert text == ('{"ok": true}' if json_mode else "ok")
+    assert kwargs["max_completion_tokens"] >= 150
+    assert "max_tokens" not in kwargs and "temperature" not in kwargs
+    assert ("response_format" in kwargs) == json_mode
 
 
 # ----------------------------------------------------------------------------- state machine

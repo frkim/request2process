@@ -7,7 +7,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
+import uuid
 from dataclasses import dataclass, field
 from typing import Any, Optional, Type
 
@@ -19,6 +21,7 @@ from .store import store
 log = logging.getLogger("r2p.foundry")
 
 SCOPE = "https://cognitiveservices.azure.com/.default"
+PROJECT_SCOPE = "https://ai.azure.com/.default"
 PRICES = {  # EUR per 1M tokens (input, output), treated as EUR
     "gpt-4o-mini": (0.15, 0.60),
     "gpt-4.1-mini": (0.40, 1.60),
@@ -191,6 +194,48 @@ class Foundry:
         self._success()
         return LLMResult(ok=True, text=text, model=model, tier=tier, cost_eur=self._cost(model, tin, tout),
                          tokens_in=tin, tokens_out=tout)
+
+    async def hosted_classification(self, subject: str, body: str, correlation_id: str,
+                                    schema: Type[BaseModel]) -> LLMResult:
+        if not store.settings.llm_enabled:
+            return LLMResult(ok=False, error="llm-disabled")
+        if not config.FOUNDRY_PROJECT_ENDPOINT or not config.FOUNDRY_INTAKE_AGENT:
+            log.error("Hosted intake agent is configured without a Foundry project endpoint or agent name")
+            return LLMResult(ok=False, error="hosted-agent-not-configured")
+        import httpx
+        from azure.core.exceptions import AzureError
+        if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", correlation_id):
+            correlation_id = f"corr-{uuid.uuid4().hex}"
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", config.FOUNDRY_INTAKE_AGENT):
+            log.error("Invalid hosted intake agent name")
+            return LLMResult(ok=False, error="invalid-hosted-agent-name")
+        try:
+            token = await self._get_credential().get_token(PROJECT_SCOPE)
+            url = (f"{config.FOUNDRY_PROJECT_ENDPOINT.rstrip('/')}/agents/"
+                   f"{config.FOUNDRY_INTAKE_AGENT}/endpoint/protocols/openai/responses")
+            payload = json.dumps({"subject": subject, "body": body, "correlationId": correlation_id})
+            async with httpx.AsyncClient(timeout=60.0) as http:
+                response = await http.post(url, params={"api-version": "v1"},
+                                           headers={"Authorization": f"Bearer {token.token}",
+                                                    "X-Correlation-Id": correlation_id},
+                                           json={"input": payload, "store": False})
+                response.raise_for_status()
+                result = response.json()
+            texts = [part["text"] for item in result.get("output", []) if item.get("type") == "message"
+                     for part in item.get("content", []) if part.get("type") == "output_text"]
+            if len(texts) != 1:
+                raise ValueError("hosted agent did not return exactly one output text")
+            envelope = json.loads(texts[0])
+            data = schema.model_validate(envelope["classification"])
+            model = envelope["model"]
+            tin, tout = int(envelope["tokensIn"]), int(envelope["tokensOut"])
+            if not isinstance(model, str) or tin < 0 or tout < 0:
+                raise ValueError("invalid hosted agent usage")
+            return LLMResult(ok=True, data=data, model=model, tier="small", tokens_in=tin, tokens_out=tout,
+                             cost_eur=self._cost(model, tin, tout))
+        except (AzureError, httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            log.warning("Hosted intake classification failed; using keyword rules: %s", exc)
+            return LLMResult(ok=False, error=f"hosted-agent: {type(exc).__name__}")
 
     # ----- Prompt Shields ------------------------------------------------------
     async def shield(self, documents: list[str]) -> Optional[dict]:

@@ -6,6 +6,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from .. import config
 from ..foundry import foundry, wrap
 from ..util import norm, sha256
 
@@ -164,7 +165,9 @@ CLASS_SYSTEM = (
 )
 
 
-async def classify_llm(subject: str, body: str):
+async def classify_llm(subject: str, body: str, correlation_id: str = ""):
+    if config.FOUNDRY_INTAKE_AGENT:
+        return await foundry.hosted_classification(subject, body, correlation_id, ClassificationOut)
     user = "Classify this message.\n" + wrap(f"Subject: {subject}\n\n{body[:4000]}")
     return await foundry.chat_json("small", CLASS_SYSTEM, user, ClassificationOut, max_tokens=150)
 
@@ -222,7 +225,13 @@ async def run_classification(req, st) -> dict:
     rtype, conf, rule = classify_rules(msg.subject, msg.body, att_text)
     lang = detect_language(f"{msg.subject}\n{msg.body}")
     source = "keyword rules"
-    llm = await classify_llm(msg.subject, msg.body + ("\n" + att_text[:1500] if att_text else ""))
+    llm = await classify_llm(msg.subject, msg.body + ("\n" + att_text[:1500] if att_text else ""),
+                             req.correlation_id)
+    if config.FOUNDRY_INTAKE_AGENT and llm.error != "llm-disabled":
+        from ..models import ToolCall
+        st.tool_calls.append(ToolCall(capability="intake.classify", route="rest",
+                                      target=config.FOUNDRY_INTAKE_AGENT, ok=llm.ok,
+                                      summary="Hosted agent classification" if llm.ok else f"Hosted agent failed: {llm.error}"))
     if llm.ok:
         st.model, st.model_tier, st.cost_eur = llm.model, "small", st.cost_eur + llm.cost_eur
         out = llm.data
@@ -231,10 +240,11 @@ async def run_classification(req, st) -> dict:
             if req.scenario_id:
                 source = f"keyword rules (LLM suggested {out.requestType}, rule wins on scenario fixture)"
             elif out.confidence >= 0.75:
-                rtype, conf, source = out.requestType, out.confidence, "LLM (small tier)"
+                rtype, conf, source = out.requestType, out.confidence, (
+                    "Foundry hosted agent" if config.FOUNDRY_INTAKE_AGENT else "LLM (small tier)")
         elif out.requestType == rtype:
             conf = max(conf, out.confidence)
-            source = "keyword rules + LLM agree"
+            source = "keyword rules + hosted agent agree" if config.FOUNDRY_INTAKE_AGENT else "keyword rules + LLM agree"
         if out.language in ("fr", "en", "es") and not req.scenario_id:
             lang = out.language
     else:

@@ -26,7 +26,8 @@ param(
     [switch]$SkipSmokeTest,
     [ValidateSet('web', 'api', 'estate', 'partners')]
     [string[]]$Only,
-    [string]$Tag
+    [string]$Tag,
+    [string]$FoundryIntakeAgent = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -63,6 +64,7 @@ function Save-Outputs($deploymentOutputs) {
 function Invoke-Deployment([string]$Name, [string[]]$ExtraParams) {
     $userParam = @(if ($principalIdUser) { "principalIdUser=$principalIdUser" })
     if ($AcaLocation) { $userParam += "acaLocation=$AcaLocation" }
+    if ($FoundryIntakeAgent) { $userParam += "foundryIntakeAgent=$FoundryIntakeAgent" }
     $json = Invoke-Az deployment group create `
         --name $Name `
         --resource-group $ResourceGroup `

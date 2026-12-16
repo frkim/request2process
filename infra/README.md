@@ -12,7 +12,7 @@ Bicep templates (resource-group scope) for the demonstrator described in `docs/d
 | User-assigned identity | `id-r2p-<suffix>` | AcrPull on the ACR; Cognitive Services OpenAI User, Cognitive Services User and Azure AI User (Foundry User) on Foundry |
 | Microsoft Foundry account | `aif-r2p-<suffix>` | `AIServices`, S0, `disableLocalAuth: true` (Entra ID only), project management enabled |
 | Foundry project | `proj-request2process` | Display name "Request2Process" |
-| Model deployments | `gpt-4o-mini` (2024-07-18, DataZoneStandard, 100K TPM), `gpt-5-mini` (2025-08-07, DataZoneStandard, 50K TPM) | Names match `MODEL_*` env vars |
+| Model deployments | `gpt-5-mini` (2025-08-07, DataZoneStandard, 50K TPM) | Default for all `MODEL_*` tiers |
 | Container Apps environment | `cae-r2p-<suffix>` | Consumption workload profile, in `acaLocation` (**francecentral**) |
 | Container apps (only when `deployApps=true`) | `r2p-web` (external, 80), `r2p-api` (internal, 8000), `r2p-estate` (internal, 8001), `r2p-partners` (internal, 8002) | 1 replica each (in-memory state), UAMI for ACR pull and Foundry, `/health` probes (`/` for web) |
 
@@ -21,6 +21,70 @@ models locally with `az login` credentials (`DefaultAzureCredential`). No keys o
 
 Internal apps set `allowInsecure: true` so that apps call each other over plain HTTP inside the environment
 (`http://r2p-api`, `http://r2p-estate`, `http://r2p-partners`); only `r2p-web` is reachable from the internet.
+
+### Model migration and Foundry agents
+
+The default is `gpt-5-mini`: it is newer than `gpt-4o-mini`, is already deployed by this template in
+Sweden Central using Data Zone Standard, and supports this app's chat and JSON workloads. It is not the newest
+model family: [Microsoft Q&A](https://learn.microsoft.com/en-us/answers/questions/5949072/clarification-needed-gpt-data-zone-standard-deploy)
+reports that `gpt-5.4-mini` Data Zone Standard is not available in Sweden Central. Verify current regional
+availability and subscription quota before choosing a newer model; Global Standard changes the processing
+boundary. All tiers now share its 50K TPM allocation. GPT-5 mini can have different latency, output and
+token costs, so exercise the demo scenarios with Foundry enabled before switching a live demo.
+Microsoft lists April 14, 2027 as the retirement date for
+`gpt-4o-mini` 2024-07-18 in active Azure public cloud offers; see the
+[retirement schedule](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule).
+
+Redeploy the platform and API with `scripts\deploy.ps1` to apply the defaults. The old model is no longer
+provisioned by this template, but an incremental deployment does **not** delete an existing `gpt-4o-mini`
+deployment. Keep it for rollback until the new model is validated, then remove it manually in Foundry if
+desired. To roll back a hosted app, deploy `main.bicep` with `modelSmall` and `modelStandard` set to an
+existing compatible deployment. For a directly launched local API, set `MODEL_SMALL` and `MODEL_STANDARD`;
+`run-local.ps1 -UseFoundry` instead sets its own model names.
+
+### Hosted intake classifier
+
+The optional `r2p-intake` hosted agent implements the read-only classification step in
+`services/hosted-intake`. Other agents, screening, validation, policy, approvals and all writes remain in
+the API. The agent calls the project model using its own Foundry-managed identity and has no transactional
+tools. API calls are stateless (`store=false`), propagate the correlation ID, and validate the returned
+classification in the API. A failed hosted call is logged and shown in the step's tool calls; keyword rules
+still apply. Telemetry message-content capture is disabled in the agent image.
+
+Deploying creates billable Foundry hosted-agent compute and an ACR image. Prerequisites: deploy the platform,
+sign in with Azure CLI, have Foundry Project Manager permissions, permission to build images and create
+registry role assignments, and sufficient hosted-agent and model quota. The script grants the Foundry
+project's system-assigned identity AcrPull on the demo registry for image pulls. Foundry creates the agent
+identity; verify that it can invoke the project model. See
+[hosted-agent deployment](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/deploy-hosted-agent)
+and [regional limits](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions).
+
+```powershell
+scripts\deploy-hosted-intake.ps1
+# For an existing r2p-intake agent, create a new version instead:
+scripts\deploy-hosted-intake.ps1 -NewVersion
+```
+
+The script builds the image, registers the agent and waits for the version to become active. A new version
+can receive traffic immediately if the endpoint follows latest; check any pinned endpoint routing in Foundry.
+Before enabling it, invoke the endpoint as an authorized user with a synthetic request:
+
+```powershell
+$o = Get-Content .azure-outputs.json -Raw | ConvertFrom-Json
+$token = az account get-access-token --resource https://ai.azure.com --query accessToken -o tsv
+$inputJson = @{ subject = 'Order'; body = 'Please deliver 10 items'; correlationId = 'smoke-1' } | ConvertTo-Json -Compress
+$body = @{ input = $inputJson; store = $false } | ConvertTo-Json -Compress
+$result = Invoke-RestMethod -Method Post -Uri "$($o.foundryProjectEndpoint)/agents/r2p-intake/endpoint/protocols/openai/responses?api-version=v1" `
+    -Headers @{ Authorization = "Bearer $token"; 'X-Correlation-Id' = 'smoke-1' } -ContentType 'application/json' -Body $body
+$result.output | ConvertTo-Json -Depth 10
+```
+
+Confirm the output contains a classification and the intended model. Then build and deploy the API with
+`scripts\deploy.ps1 -FoundryIntakeAgent r2p-intake` and run the demo scenarios with Foundry enabled. Repeat
+the parameter on subsequent deployments; omit it to roll back to the in-process model call. The hosted agent
+is not deployed or enabled by the ordinary platform deployment. The API identity needs Foundry agent
+invocation permissions at the project; verify RBAC if the call returns 403. Cold starts, the shared model
+quota and hosted-agent compute can affect latency and costs.
 
 ### Files
 
@@ -42,6 +106,7 @@ Internal apps set `allowInsecure: true` so that apps call each other over plain 
 | `acaLocation` | `location` | Region of the Container Apps environment and apps, if ACA capacity is constrained in `location` |
 | `principalIdUser` | empty | Object id of a user given model access for local testing |
 | `deployApps` | `false` | `false` = platform only; `true` = also the four container apps |
+| `foundryIntakeAgent` | empty | Hosted intake agent name; empty keeps in-process classification |
 | `webImage`, `apiImage`, `estateImage`, `partnersImage` | empty | Full image references `<acr>.azurecr.io/<name>:<tag>` (required when `deployApps=true`) |
 
 ## Deploy

@@ -28,9 +28,12 @@ param estateImage string = ''
 param partnersImage string = ''
 
 @description('Model deployment names exposed to the API.')
-param modelSmall string = 'gpt-4o-mini'
-param modelStandard string = 'gpt-4o-mini'
+param modelSmall string = 'gpt-5-mini'
+param modelStandard string = 'gpt-5-mini'
 param modelReasoning string = 'gpt-5-mini'
+
+@description('Optional Foundry hosted intake agent name; empty uses the in-process classifier.')
+param foundryIntakeAgent string = ''
 
 var suffix = take(uniqueString(resourceGroup().id), 8)
 var tags = {
@@ -145,6 +148,7 @@ module apiApp 'modules/container-app.bicep' = if (deployApps) {
       { name: 'FOUNDRY_OPENAI_ENDPOINT', value: foundry.outputs.openAiEndpoint }
       { name: 'FOUNDRY_ENDPOINT', value: foundry.outputs.cognitiveServicesEndpoint }
       { name: 'FOUNDRY_PROJECT_ENDPOINT', value: foundry.outputs.projectEndpoint }
+      { name: 'FOUNDRY_INTAKE_AGENT', value: foundryIntakeAgent }
       { name: 'MODEL_SMALL', value: modelSmall }
       { name: 'MODEL_STANDARD', value: modelStandard }
       { name: 'MODEL_REASONING', value: modelReasoning }

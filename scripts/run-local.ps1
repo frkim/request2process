@@ -65,8 +65,8 @@ if ($UseFoundry) {
     $env:FOUNDRY_OPENAI_ENDPOINT = $o.foundryOpenAiEndpoint
     $env:FOUNDRY_ENDPOINT = $o.foundryEndpoint
     $env:FOUNDRY_PROJECT_ENDPOINT = $o.foundryProjectEndpoint
-    $env:MODEL_SMALL = 'gpt-4o-mini'
-    $env:MODEL_STANDARD = 'gpt-4o-mini'
+    $env:MODEL_SMALL = 'gpt-5-mini'
+    $env:MODEL_STANDARD = 'gpt-5-mini'
     $env:MODEL_REASONING = 'gpt-5-mini'
     Remove-Item Env:AZURE_CLIENT_ID -ErrorAction SilentlyContinue  # use az login credentials locally
     Write-Host "Foundry enabled: $($env:FOUNDRY_OPENAI_ENDPOINT)"
