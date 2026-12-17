@@ -96,7 +96,7 @@ async def ask(http: HttpRequest, who: Identity = Depends(identity)):
     q = (body or {}).get("question") or ""
     if not q.strip():
         raise ApiError(422, "Question required", "question must not be empty")
-    out = await assistant.ask(q, (body or {}).get("language") or "fr")
+    out = await assistant.ask(q, (body or {}).get("language") or "fr", http.headers.get("x-correlation-id") or "")
     audit.append(actor_type="human", actor_id=who.user, action="assistant.ask", detail=q[:200],
                  inputs={"model": out.get("model"), "references": [r["requestId"] for r in out["references"]]})
     return out

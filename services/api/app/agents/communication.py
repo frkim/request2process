@@ -294,12 +294,14 @@ FACT_RE = re.compile(r"[A-Z]{2,4}-[A-Z0-9.\-]+|\d+(?:[.,\u202f ]\d+)*")
 
 async def polish(req, st, body: str) -> str:
     """Optional LLM polish that must keep every fact (numbers, references) — otherwise the template is kept."""
-    if not foundry.available():
+    if not foundry.agent_available("communication"):
         return body
-    res = await foundry.chat_text("small", f"Rewrite the business email below to be fluent and natural in language "
-                                  f"'{req.language}' with a {tone(req)} tone. Keep EVERY number, date, reference and "
-                                  "amount exactly as written. Keep the greeting and the signature. Output only the email body.",
-                                  wrap(body), max_tokens=700)
+    res = await foundry.agent_text("communication", "polish", {"body": body, "language": req.language, "tone": tone(req)},
+                                   req.correlation_id, tier="small",
+                                   system=f"Rewrite the business email below to be fluent and natural in language "
+                                   f"'{req.language}' with a {tone(req)} tone. Keep EVERY number, date, reference and "
+                                   "amount exactly as written. Keep the greeting and the signature. Output only the email body.",
+                                   user=wrap(body), max_tokens=700)
     if not res.ok:
         return body
     facts = set(FACT_RE.findall(body))

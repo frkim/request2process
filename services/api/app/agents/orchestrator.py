@@ -76,14 +76,15 @@ def deterministic_justification(req, selected: ProposalOption, cited: list[str])
 
 
 async def phrase(req, st, selected: ProposalOption, alternatives: list[ProposalOption], deterministic: str) -> str:
-    if not foundry.available():
+    if not foundry.agent_available("orchestrator"):
         return deterministic
     facts = {"selected": selected.dump(), "alternatives": [a.dump() for a in alternatives],
              "findings": [{"id": f.finding_id, "type": f.type, "message": f.message} for f in req.findings]}
-    res = await foundry.chat_text("standard", "You are the orchestrator of an order management agent team. Write a "
-                                  "concise justification (max 70 words, English) of the selected option for an approver. "
-                                  "Cite finding ids in brackets. Only use the facts provided.",
-                                  "Facts:\n" + wrap(str(facts)[:6000]), max_tokens=200)
+    res = await foundry.agent_text("orchestrator", "justify", {"facts": facts}, req.correlation_id, tier="standard",
+                                   system="You are the orchestrator of an order management agent team. Write a "
+                                   "concise justification (max 70 words, English) of the selected option for an approver. "
+                                   "Cite finding ids in brackets. Only use the facts provided.",
+                                   user="Facts:\n" + wrap(str(facts)[:6000]), max_tokens=200)
     if res.ok and res.text.strip() and len(res.text) < 1500:
         st.model, st.model_tier = res.model, "standard"
         st.cost_eur += res.cost_eur

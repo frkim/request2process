@@ -42,32 +42,48 @@ desired. To roll back a hosted app, deploy `main.bicep` with `modelSmall` and `m
 existing compatible deployment. For a directly launched local API, set `MODEL_SMALL` and `MODEL_STANDARD`;
 `run-local.ps1 -UseFoundry` instead sets its own model names.
 
-### Hosted intake classifier
+### Foundry hosted agents
 
-The standard Azure deployment enables the `r2p-intake` hosted agent for the read-only classification step in
-`services/hosted-intake`. Other agents, screening, validation, policy, approvals and all writes remain in
-the API. The agent calls the project model using its own Foundry-managed identity and has no transactional
-tools. API calls are stateless (`store=false`), propagate the correlation ID, and validate the returned
-classification in the API. A failed hosted call is logged and shown in the step's tool calls; keyword rules
-still apply. Telemetry message-content capture is disabled in the agent image.
+The standard Azure deployment hosts every model-backed agent in Foundry Agent Service, built from the single
+image in `services/hosted-agents` and registered as one hosted agent per role (`R2P_AGENT_ROLE`):
 
-Deploying creates billable Foundry hosted-agent compute and an ACR image. Prerequisites: sign in with Azure CLI,
-have Foundry Project Manager permissions, permission to build images and create role assignments, and sufficient
-hosted-agent and model quota. The script grants the Foundry project's system-assigned identity AcrPull on the
-demo registry, and grants the agent identity access to the Foundry account. The GitHub Actions service principal
-requires the same permissions. See
+| Hosted agent | Control tower agent | Tasks |
+|---|---|---|
+| `r2p-intake` | Intake & triage | `classify` |
+| `r2p-extraction` | Extraction | `extract` |
+| `r2p-orchestrator` | Orchestrator | `justify`, `case-file` (uses `AZURE_AI_REASONING_MODEL_DEPLOYMENT_NAME`) |
+| `r2p-assistant` | Business assistant | `map-edit`, `ask` |
+| `r2p-communication` | Communication | `polish` |
+
+Each agent owns its prompts, rejects tasks of other roles, calls the project model using its own Foundry-managed
+identity and has no business tools. Screening (Prompt Shields), rule-based agents (context, validation, policy
+engine, availability, sourcing, order status, claims, scheduling) and execution remain in the API: they use no
+model, call the internal estate, and execution must stay the only writer. API calls are stateless
+(`store=false`), propagate the correlation ID, and the API validates every output. A failed hosted call keeps
+the step's deterministic fallback (keyword rules, deterministic parser, template text); calls time out after
+30 s and three consecutive transport failures pause that agent only for 60 s. Telemetry
+message-content capture is disabled in the agent image. The Agents page shows the hosted agent of each agent.
+
+Deploying creates billable Foundry hosted-agent compute for five agents and an ACR image. Prerequisites: sign in
+with Azure CLI, have Foundry Project Manager permissions, permission to build images and create role
+assignments, and sufficient hosted-agent and model quota. The script grants the Foundry project's
+system-assigned identity AcrPull on the demo registry, and grants each agent identity access to the Foundry
+account. The GitHub Actions service principal requires the same permissions. See
 [hosted-agent deployment](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/deploy-hosted-agent)
 and [regional limits](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions).
 
-The deployment builds and registers the agent (creating a version when it already exists), waits for it to
-be active, routes its endpoint to that version and verifies a synthetic classification before deploying the
-API. If the smoke test fails, the script attempts to restore the previous endpoint selector when available.
-A version may receive traffic as soon as it is created if the endpoint follows latest. Partial or
-`-SkipBuild` deployments verify the existing endpoint without rebuilding it. To use in-process
-classification instead, explicitly pass `-FoundryIntakeAgent ''` on each deployment. `-SkipApps` does not
-deploy or verify the agent. The API identity needs Foundry agent invocation permissions at the project;
-verify RBAC if the call returns 403. Cold starts, shared model quota and hosted-agent compute affect latency
-and costs.
+`scripts\deploy-hosted-agents.ps1` builds the image once, registers each agent (creating a version when it
+already exists), waits for it to be active, routes its endpoint to that version and runs a synthetic smoke test
+of one of its tasks before the API is deployed. If a smoke test fails, the script attempts to restore that
+agent's previous endpoint selector and stops; agents already updated keep their new version. A version may
+receive traffic as soon as it is created if the endpoint follows latest. Partial or `-SkipBuild` deployments
+verify the existing endpoints without rebuilding them; use `-Roles` to redeploy a subset. To keep model calls
+in process instead, explicitly pass `-FoundryAgentPrefix ''` on each deployment. `-SkipApps` does not deploy or
+verify the agents. The API identity needs Foundry agent invocation permissions at the project; verify RBAC if a
+call returns 403. Cold starts, shared model quota and hosted-agent compute affect latency and costs.
+
+Upgrade note: the agent request format now carries a `task`. Deploy agents and API together (as `deploy.ps1`
+does); an older API calling a new `r2p-intake` version falls back to keyword rules until it is updated.
 
 ### Files
 
@@ -89,7 +105,7 @@ and costs.
 | `acaLocation` | `location` | Region of the Container Apps environment and apps, if ACA capacity is constrained in `location` |
 | `principalIdUser` | empty | Object id of a user given model access for local testing |
 | `deployApps` | `false` | `false` = platform only; `true` = also the four container apps |
-| `foundryIntakeAgent` | empty in Bicep; `r2p-intake` in `deploy.ps1` | Hosted intake agent name; empty keeps in-process classification |
+| `foundryAgentPrefix` | empty in Bicep; `r2p` in `deploy.ps1` | Prefix of the hosted agents (`<prefix>-intake`, `-extraction`, `-orchestrator`, `-assistant`, `-communication`); empty keeps model calls in process |
 | `webImage`, `apiImage`, `estateImage`, `partnersImage` | empty | Full image references `<acr>.azurecr.io/<name>:<tag>` (required when `deployApps=true`) |
 
 ## Deploy
@@ -110,11 +126,11 @@ scripts\deploy.ps1 -SkipBuild -SkipApps
 `deploy.ps1` ensures the resource group, deploys `main.bicep` with `deployApps=false`
 (deployment `r2p-platform`), builds `services/estate`, `services/partners`, `services/api` and `web` with
 `az acr build` (tag `<git sha>-<timestamp>`; a missing Dockerfile fails the deployment), then builds,
-registers and verifies the hosted intake agent before deploying `main.bicep` again with `deployApps=true`
+registers and verifies the Foundry hosted agents before deploying `main.bicep` again with `deployApps=true`
 and the image references (deployment `r2p-apps`), prints
 `https://<web fqdn>` and smoke-tests `GET /` and `GET /api/health`. Outputs (no secrets) are written to
 `.azure-outputs.json` at the repository root; `scripts\run-local.ps1 -UseFoundry` reads them.
-Each full deployment creates a new hosted-agent version and may incur additional compute costs.
+Each full deployment creates a new version of each hosted agent and may incur additional compute costs.
 
 ### GitHub Actions
 

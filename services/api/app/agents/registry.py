@@ -56,6 +56,15 @@ AGENTS: list[dict] = [
 ]
 
 AGENT_BY_ID = {a["id"]: a for a in AGENTS}
+HOSTED_ROLE = {"intake-triage": "intake", "extraction": "extraction", "orchestrator": "orchestrator",
+               "business-assistant": "assistant", "communication": "communication"}
+
+
+def hosted_agent(agent_id: str) -> str | None:
+    """Foundry hosted agent serving this agent's model calls, or None when it runs in the API."""
+    from ..foundry import Foundry
+    role = HOSTED_ROLE.get(agent_id)
+    return (Foundry.hosted_agent(role) or None) if role else None
 
 
 def agent_model(agent_id: str) -> str | None:

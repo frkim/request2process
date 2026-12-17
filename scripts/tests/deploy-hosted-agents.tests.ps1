@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Join-Path ([IO.Path]::GetTempPath()) "r2p-deploy-test-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path (Join-Path $root 'scripts') -Force | Out-Null
-Copy-Item (Join-Path $PSScriptRoot '..' 'deploy-hosted-intake.ps1') (Join-Path $root 'scripts')
+Copy-Item (Join-Path $PSScriptRoot '..' 'deploy-hosted-agents.ps1') (Join-Path $root 'scripts')
 Copy-Item (Join-Path $PSScriptRoot '..' 'deploy.ps1') (Join-Path $root 'scripts')
 foreach ($context in @('services/estate', 'services/partners', 'services/api', 'web')) {
     New-Item -ItemType Directory -Path (Join-Path $root $context) -Force | Out-Null
@@ -41,7 +41,7 @@ function global:az {
     if ($command -like 'role assignment list*') { return '' }
     if ($command -like 'rest *--method post*') {
         $global:agentExists = $true
-        if ($command -like '*agents/r2p-intake/versions?*') { return '{"version":"2"}' }
+        if ($command -like '*agents/r2p-*/versions?*') { return '{"version":"2"}' }
         return '{"versions":{"latest":{"version":"1"}}}'
     }
     if ($command -like 'rest *--method get*') {
@@ -63,13 +63,15 @@ function global:Invoke-RestMethod {
     }
     $input = ($Body | ConvertFrom-Json).input | ConvertFrom-Json
     if ($Headers['X-Correlation-Id'] -ne $input.correlationId) { throw 'Correlation ID mismatch.' }
-    $envelope = @{
-        classification = @{ requestType = 'sales-order'; language = 'en'; confidence = 0.9 }
-        model = 'gpt-5-mini'
-        tokensIn = 10
-        tokensOut = 5
+    $global:tasks.Add("$($Uri.Split('/')[-5]):$($input.task)")
+    $output = switch ($input.task) {
+        'classify' { @{ requestType = 'sales-order'; language = 'en'; confidence = 0.9 } }
+        'extract' { @{ lines = @(); clientReference = $null } }
+        'map-edit' { @{ optionId = 'opt-a'; confidence = 0.8 } }
+        default { 'Checked text.' }
     }
-    if ($global:invalidResponse) { $envelope.classification.confidence = 2 }
+    if ($global:invalidResponse -and $input.task -eq 'classify') { $output.confidence = 2 }
+    $envelope = @{ task = $input.task; output = $output; model = 'gpt-5-mini'; tokensIn = 10; tokensOut = 5 }
     return @{ output = @(@{ type = 'message'; content = @(@{ type = 'output_text'; text = ($envelope | ConvertTo-Json -Compress) }) }) }
 }
 
@@ -81,6 +83,7 @@ function Reset-Mocks([bool]$exists = $false) {
     $global:unauthorized = $false
     $global:failedVersion = $false
     $global:invalidResponse = $false
+    $global:tasks = [System.Collections.Generic.List[string]]::new()
 }
 
 function Assert-Call([string]$pattern) {
@@ -97,7 +100,7 @@ function Assert-Fails([scriptblock]$action, [string]$pattern) {
     throw "Expected failure matching $pattern"
 }
 
-$script = Join-Path $root 'scripts/deploy-hosted-intake.ps1'
+$script = Join-Path $root 'scripts/deploy-hosted-agents.ps1'
 try {
     Reset-Mocks
     & $script -AutoVersion
@@ -105,10 +108,15 @@ try {
     Assert-Call 'az role assignment create *agent-principal*'
     Assert-Call 'az rest *--method patch*'
     Assert-Call 'Post */endpoint/protocols/openai/responses?api-version=v1'
+    if (@($global:calls | Where-Object { $_ -like 'az acr build*hosted-agents:*' }).Count -ne 1) { throw 'Expected one shared image build.' }
+    if (@($global:calls | Where-Object { $_ -like 'az rest *--method patch*' }).Count -ne 5) { throw 'Expected five routed agents.' }
+    $expected = 'r2p-intake:classify r2p-extraction:extract r2p-orchestrator:justify r2p-assistant:map-edit r2p-communication:polish'
+    if (($global:tasks -join ' ') -ne $expected) { throw "Unexpected smoke tests: $($global:tasks -join ' ')" }
 
     Reset-Mocks $true
-    & $script -AutoVersion
-    Assert-Call 'az rest *--method post*agents/r2p-intake/versions?api-version=v1*'
+    & $script -AutoVersion -Roles communication
+    Assert-Call 'az rest *--method post*agents/r2p-communication/versions?api-version=v1*'
+    if (($global:tasks -join ' ') -ne 'r2p-communication:polish') { throw 'Deployed roles that were not requested.' }
 
     Reset-Mocks $true
     & $script -VerifyOnly
@@ -131,11 +139,11 @@ try {
 
     Reset-Mocks $true
     $global:invalidResponse = $true
-    Assert-Fails { & $script -VerifyOnly } '*invalid classification*'
+    Assert-Fails { & $script -VerifyOnly } '*invalid classify*'
 
     Reset-Mocks $true
     $global:invalidResponse = $true
-    Assert-Fails { & $script -AutoVersion } '*invalid classification*'
+    Assert-Fails { & $script -AutoVersion } '*invalid classify*'
     if (@($global:calls | Where-Object { $_ -like 'az rest *--method patch*' }).Count -ne 2) {
         throw 'Did not restore the previous endpoint selector.'
     }
@@ -143,34 +151,34 @@ try {
     $deploy = Join-Path $root 'scripts/deploy.ps1'
     Reset-Mocks
     & $deploy -SkipInfra -SkipSmokeTest -Tag test
-    Assert-Call 'az acr build *hosted-intake:*'
+    Assert-Call 'az acr build *hosted-agents:*'
     Assert-Call 'az rest *--method post*agents?api-version=v1*'
-    Assert-Call 'az deployment group create *foundryIntakeAgent=r2p-intake*'
+    Assert-Call 'az deployment group create *foundryAgentPrefix=r2p*'
     $smokeIndex = $global:calls.FindIndex([Predicate[string]]{ param($call) $call -like 'Post */endpoint/protocols/openai/responses*' })
     $deployIndex = $global:calls.FindIndex([Predicate[string]]{ param($call) $call -like 'az deployment group create*' })
-    if ($smokeIndex -lt 0 -or $deployIndex -le $smokeIndex) { throw 'Apps deployed before hosted intake was verified.' }
+    if ($smokeIndex -lt 0 -or $deployIndex -le $smokeIndex) { throw 'Apps deployed before the hosted agents were verified.' }
 
     Reset-Mocks $true
     & $deploy -SkipInfra -SkipBuild -SkipSmokeTest -Tag test
     Assert-Call 'Post */endpoint/protocols/openai/responses?api-version=v1'
-    Assert-Call 'az deployment group create *foundryIntakeAgent=r2p-intake*'
+    Assert-Call 'az deployment group create *foundryAgentPrefix=r2p*'
 
     Reset-Mocks $true
     $global:invalidResponse = $true
-    Assert-Fails { & $deploy -SkipInfra -SkipBuild -SkipSmokeTest -Tag test } '*invalid classification*'
+    Assert-Fails { & $deploy -SkipInfra -SkipBuild -SkipSmokeTest -Tag test } '*invalid classify*'
     if (@($global:calls | Where-Object { $_ -like 'az deployment group create*' }).Count) {
         throw 'Deployed apps after the hosted-agent smoke test failed.'
     }
 
     Reset-Mocks
-    & $deploy -SkipInfra -SkipBuild -SkipSmokeTest -Tag test -FoundryIntakeAgent ''
+    & $deploy -SkipInfra -SkipBuild -SkipSmokeTest -Tag test -FoundryAgentPrefix ''
     if (@($global:calls | Where-Object { $_ -like 'Post */endpoint/protocols/openai/responses*' }).Count) {
-        throw 'Attempted to verify hosted intake when explicitly disabled.'
+        throw 'Attempted to verify hosted agents when explicitly disabled.'
     }
     Assert-Call 'az deployment group create *'
-    Write-Host 'Hosted intake deployment tests passed.'
+    Write-Host 'Hosted agents deployment tests passed.'
 } finally {
-    Remove-Item -LiteralPath (Join-Path $root 'scripts/deploy-hosted-intake.ps1') -Force
+    Remove-Item -LiteralPath (Join-Path $root 'scripts/deploy-hosted-agents.ps1') -Force
     Remove-Item -LiteralPath (Join-Path $root 'scripts/deploy.ps1') -Force
     Remove-Item -LiteralPath (Join-Path $root '.azure-outputs.json') -Force
     Remove-Item -LiteralPath (Join-Path $root 'scripts') -Force

@@ -6,8 +6,9 @@
   1. Ensures the resource group exists.
   2. Deploys the platform (infra/main.bicep, deployApps=false): monitoring, ACR, identity, Foundry, ACA environment.
   3. Builds the container images with ACR Tasks (az acr build, no local Docker needed).
-  4. Deploys the four container apps (deployApps=true) with the image references.
-  5. Prints the web URL and smoke-tests GET / and GET /api/health.
+  4. Builds, registers and smoke-tests the Foundry hosted agents (scripts\deploy-hosted-agents.ps1).
+  5. Deploys the four container apps (deployApps=true) with the image references.
+  6. Prints the web URL and smoke-tests GET / and GET /api/health.
 
 .EXAMPLE
   scripts\deploy.ps1                      # full deployment
@@ -28,7 +29,8 @@ param(
     [string[]]$Only,
     [string]$Tag,
     [AllowEmptyString()]
-    [string]$FoundryIntakeAgent = 'r2p-intake'
+    [ValidatePattern('^[A-Za-z0-9_-]*$')]
+    [string]$FoundryAgentPrefix = 'r2p'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -65,7 +67,7 @@ function Save-Outputs($deploymentOutputs) {
 function Invoke-Deployment([string]$Name, [string[]]$ExtraParams) {
     $userParam = @(if ($principalIdUser) { "principalIdUser=$principalIdUser" })
     if ($AcaLocation) { $userParam += "acaLocation=$AcaLocation" }
-    if ($FoundryIntakeAgent) { $userParam += "foundryIntakeAgent=$FoundryIntakeAgent" }
+    if ($FoundryAgentPrefix) { $userParam += "foundryAgentPrefix=$FoundryAgentPrefix" }
     $json = Invoke-Az deployment group create `
         --name $Name `
         --resource-group $ResourceGroup `
@@ -170,15 +172,15 @@ if ($missing.Count -gt 0) {
     throw "No image available for: $($missing -join ', '). Container apps are not deployed; build them first."
 }
 
-if ($FoundryIntakeAgent) {
-    Write-Step "Preparing hosted intake agent $FoundryIntakeAgent"
+if ($FoundryAgentPrefix) {
+    Write-Step "Preparing Foundry hosted agents $FoundryAgentPrefix-*"
     $hostedParams = @{
         ResourceGroup = $ResourceGroup
         SubscriptionId = $SubscriptionId
-        AgentName = $FoundryIntakeAgent
+        AgentPrefix = $FoundryAgentPrefix
     }
     if ($SkipBuild -or $Only) { $hostedParams.VerifyOnly = $true }
-    & (Join-Path $PSScriptRoot 'deploy-hosted-intake.ps1') @hostedParams -AutoVersion
+    & (Join-Path $PSScriptRoot 'deploy-hosted-agents.ps1') @hostedParams -AutoVersion
 }
 
 Write-Step 'Deploying container apps (deployApps=true)'

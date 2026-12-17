@@ -14,6 +14,7 @@ regenerates it deterministically (seed `20261216`).
 | Workflow and control tower API | `services/api/` | 8000 | `r2p-api` | internal | Workflow engine, agents, policy engine, Foundry calls, control tower API, SSE |
 | Simulated estate | `services/estate/` | 8001 | `r2p-estate` | internal | Simulated ERP (SAP-style), CRM, WMS, ITSM; capability endpoints; MCP server; scenario controls |
 | Partner agents | `services/partners/` | 8002 | `r2p-partners` | internal | Simulated supplier agent and carrier agent (A2A JSON-RPC) with an MCP-style fallback route |
+| Foundry hosted agents | `services/hosted-agents/` | 8088 | `<prefix>-<role>` in Foundry Agent Service | Foundry endpoint | One image, one hosted agent per model-backed role (`R2P_AGENT_ROLE`) |
 
 All back-end services are Python 3.12 + FastAPI + uvicorn, run with **exactly one replica**
 (state is in memory). Each has `requirements.txt`, `Dockerfile`, `app/main.py` exposing `app`,
@@ -33,7 +34,11 @@ sets `registry=https://packagefeedproxy.microsoft.io/npm/`.
 | `FOUNDRY_OPENAI_ENDPOINT` | api | unset (LLM disabled, deterministic fallbacks) | `https://<account>.openai.azure.com/` |
 | `FOUNDRY_ENDPOINT` | api | unset | `https://<account>.cognitiveservices.azure.com/` (Prompt Shields) |
 | `FOUNDRY_PROJECT_ENDPOINT` | api | unset | `https://<account>.services.ai.azure.com/api/projects/<project>` |
-| `FOUNDRY_INTAKE_AGENT` | api | unset (in-process classification) | `r2p-intake` by default; empty selects in-process classification |
+| `FOUNDRY_INTAKE_AGENT` | api | unset (in-process model call) | `r2p-intake` (classification) |
+| `FOUNDRY_EXTRACTION_AGENT` | api | unset (in-process model call) | `r2p-extraction` (line extraction) |
+| `FOUNDRY_ORCHESTRATOR_AGENT` | api | unset (in-process model call) | `r2p-orchestrator` (proposal justification, escalation case file) |
+| `FOUNDRY_ASSISTANT_AGENT` | api | unset (in-process model call) | `r2p-assistant` (approver edit mapping, employee questions) |
+| `FOUNDRY_COMMUNICATION_AGENT` | api | unset (in-process model call) | `r2p-communication` (reply polishing) |
 | `MODEL_SMALL` / `MODEL_STANDARD` / `MODEL_REASONING` | api | `gpt-5-mini` / `gpt-5-mini` / `gpt-5-mini` | deployment names |
 | `AZURE_CLIENT_ID` | api | unset (DefaultAzureCredential uses az login) | client id of the user-assigned identity |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | all back ends | unset | from Application Insights |
@@ -41,8 +46,15 @@ sets `registry=https://packagefeedproxy.microsoft.io/npm/`.
 
 Authentication to Foundry uses Entra ID only (`DefaultAzureCredential`, scope
 `https://cognitiveservices.azure.com/.default`); no API keys anywhere.
-Hosted intake uses the project endpoint and `https://ai.azure.com/.default`; if configured but unavailable,
-classification falls back to keyword rules and records the failed call. The hosted agent has no write tools.
+Hosted agents are called on `POST {FOUNDRY_PROJECT_ENDPOINT}/agents/{name}/endpoint/protocols/openai/responses?api-version=v1`
+with scope `https://ai.azure.com/.default`, `X-Correlation-Id` and body `{"input": "<json>", "store": false}`, where
+`<json>` is `{"task", "correlationId", "input"}`. Each role accepts only its tasks: intake `classify`, extraction
+`extract`, orchestrator `justify` and `case-file`, assistant `map-edit` and `ask`, communication `polish`. The single
+output text is `{"task", "output", "model", "tokensIn", "tokensOut"}`; `output` is a JSON object for `classify`,
+`extract` and `map-edit`, otherwise a string, and the API validates it. If a configured hosted agent is unavailable or
+returns invalid output, the step keeps its deterministic fallback. Hosted agents only call the project model: no
+business tools and no writes. Rule-based agents (context, validation, policy engine, execution and the other
+capability-driven agents) stay in the API, which remains the only writer.
 
 ### Cross-cutting HTTP rules
 
@@ -281,6 +293,7 @@ export interface Kpis {
 }
 
 export interface AgentInfo { id: string; name: string; role: string; modelTier: ModelTier; model: string|null;
+  hostedAgent: string|null;   // Foundry hosted agent serving the model calls; null = runs in the API
   autonomy: 'read_only'|'propose_only'|'write'; tools: string[]; manifestVersion: string;
   calls: number; errors: number; errorRate: number; avgLatencyMs: number; p95LatencyMs: number; escalations: number;
   costEur: number; health: 'healthy'|'degraded'|'down'; lastActiveAt: string|null; }

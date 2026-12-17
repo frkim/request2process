@@ -166,10 +166,10 @@ CLASS_SYSTEM = (
 
 
 async def classify_llm(subject: str, body: str, correlation_id: str = ""):
-    if config.FOUNDRY_INTAKE_AGENT:
-        return await foundry.hosted_classification(subject, body, correlation_id, ClassificationOut)
     user = "Classify this message.\n" + wrap(f"Subject: {subject}\n\n{body[:4000]}")
-    return await foundry.chat_json("small", CLASS_SYSTEM, user, ClassificationOut, max_tokens=150)
+    return await foundry.agent_json("intake", "classify", {"subject": subject[:1000], "body": body[:4000]},
+                                    correlation_id, ClassificationOut, tier="small", system=CLASS_SYSTEM, user=user,
+                                    max_tokens=150)
 
 
 def content_hash(sender: str, subject: str, body: str, attachments: list) -> str:

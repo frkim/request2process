@@ -14,6 +14,7 @@ The runnable demo splits the control tower, workflow API, simulated estate and p
 | Workflow and API | `services/api/` | State machine, 16 agents, policy engine (profiles, thresholds, autonomy pause), idempotent execution, alerts, audit hash chain, Foundry calls (gpt-5-mini, Prompt Shields) with deterministic fallbacks |
 | Simulated estate | `services/estate/` | SAP-style ERP, CRM, WMS and ITSM with capability endpoints and an MCP server |
 | Partner agents | `services/partners/` | Supplier and carrier agents over A2A, with an MCP-style fallback route |
+| Foundry hosted agents | `services/hosted-agents/` | Model-backed agents (intake, extraction, orchestrator, business assistant, communication) hosted by Foundry Agent Service; read-only, no business tools |
 | Infrastructure | `infra/`, `scripts/` | Bicep for Azure Container Apps, Microsoft Foundry, ACR and monitoring; deployment and local run scripts |
 
 Run scenarios S1 to S11 from the **Scenarios** page. The [integration contract](docs/demo/contract.md) lists their expected outcomes and the APIs shared by the services.

@@ -100,13 +100,15 @@ class EditOut(BaseModel):
 async def map_instruction(req, instruction: str, options: list) -> tuple[Optional[str], str, Optional[object]]:
     """Returns (optionId, method, llm_result)."""
     llm = None
-    if foundry.available():
+    if foundry.agent_available("assistant"):
         catalog = [{"optionId": o.option_id, "label": o.label, "kind": o.kind, "deliveryDate": o.delivery_date,
                     "costEur": o.cost_eur} for o in options]
-        llm = await foundry.chat_json(
-            "small", "You map an approver's natural-language edit instruction to one of the proposal options. Return JSON "
-                     "{\"optionId\": one of the given optionIds or null, \"confidence\": 0..1, \"rationale\": short}.",
-            f"Options: {catalog}\nInstruction:\n" + wrap(instruction[:500]), EditOut, max_tokens=120)
+        llm = await foundry.agent_json(
+            "assistant", "map-edit", {"options": catalog, "instruction": instruction[:500]}, req.correlation_id, EditOut,
+            tier="small",
+            system="You map an approver's natural-language edit instruction to one of the proposal options. Return JSON "
+                   "{\"optionId\": one of the given optionIds or null, \"confidence\": 0..1, \"rationale\": short}.",
+            user=f"Options: {catalog}\nInstruction:\n" + wrap(instruction[:500]), max_tokens=120)
         if llm.ok and llm.data.optionId in {o.option_id for o in options}:
             return llm.data.optionId, "LLM (small tier)", llm
     oid = map_instruction_rules(instruction, options)

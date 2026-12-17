@@ -17,7 +17,8 @@ Ports 7921–8020 are reserved on the reference Windows host, so local runs use 
 8000/8001/8002 (`ESTATE_URL=http://r2p-estate`, `PARTNERS_URL=http://r2p-partners`).
 
 Optional environment: `FOUNDRY_OPENAI_ENDPOINT`, `FOUNDRY_ENDPOINT` (Prompt Shields), `FOUNDRY_PROJECT_ENDPOINT`,
-`FOUNDRY_INTAKE_AGENT` (optional read-only Foundry hosted classifier),
+`FOUNDRY_INTAKE_AGENT`, `FOUNDRY_EXTRACTION_AGENT`, `FOUNDRY_ORCHESTRATOR_AGENT`, `FOUNDRY_ASSISTANT_AGENT`,
+`FOUNDRY_COMMUNICATION_AGENT` (Foundry hosted agents for the model-backed agents; unset = in-process model calls),
 `MODEL_SMALL` / `MODEL_STANDARD` / `MODEL_REASONING`, `AZURE_CLIENT_ID`, `APPLICATIONINSIGHTS_CONNECTION_STRING`.
 Without Foundry every agent uses its deterministic fallback, and the whole demo still works.
 Demo knobs: `R2P_LIVE_TRAFFIC` (default true), `R2P_BACKGROUND_TASKS`, `R2P_SEED_HISTORY`,
