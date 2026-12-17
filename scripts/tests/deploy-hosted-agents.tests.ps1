@@ -28,8 +28,15 @@ function global:az {
     $command = $args -join ' '
     $global:calls.Add("az $command")
     if ($command -like 'account get-access-token*') { return 'token' }
-    if ($command -like 'account show*') { return 'user' }
-    if ($command -like 'ad signed-in-user show*') { return 'user-principal' }
+    if ($command -like 'account show*--query user.type*') {
+        return $(if ($global:servicePrincipal) { 'servicePrincipal' } else { 'user' })
+    }
+    if ($command -like 'account show*') { return 'app-id' }
+    if ($command -like 'ad sp show*') { return 'deployer-principal' }
+    if ($command -like 'ad signed-in-user show*') {
+        if ($global:servicePrincipal) { $global:LASTEXITCODE = 1; return }
+        return 'user-principal'
+    }
     if ($command -like 'deployment group show*' -or $command -like 'deployment group create*') {
         return '{"acrName":{"value":"registry"},"acrLoginServer":{"value":"registry.example"},"foundryAccountName":{"value":"account"},"foundryProjectName":{"value":"project"},"foundryProjectEndpoint":{"value":"https://foundry.example/api/projects/test"},"webUrl":{"value":"https://web.example"}}'
     }
@@ -38,7 +45,14 @@ function global:az {
     if ($command -like 'acr task show-run*') { return 'Succeeded' }
     if ($command -like 'acr show*') { return '/registry' }
     if ($command -like 'resource show*') { return 'project-principal' }
-    if ($command -like 'role assignment list*') { return '' }
+    if ($command -like 'role assignment list*') {
+        if ($command -like '*deployer-principal*' -and $global:deployerRoleExists) { return 'existing-role' }
+        return ''
+    }
+    if ($command -like 'role assignment create*deployer-principal*' -and $global:assignmentFails) {
+        $global:LASTEXITCODE = 1
+        return
+    }
     if ($command -like 'rest *--method post*') {
         $global:agentExists = $true
         if ($command -like '*agents/r2p-*/versions?*') { return '{"version":"2"}' }
@@ -55,6 +69,11 @@ function global:Invoke-RestMethod {
     $global:calls.Add("$Method $Uri")
     if ($Method -eq 'Get') {
         if ($global:unauthorized) { throw [MockHttpException]::new(403) }
+        if ($global:serverError) { throw [MockHttpException]::new(500) }
+        if ($global:forbiddenAttempts -gt 0) {
+            $global:forbiddenAttempts--
+            throw [MockHttpException]::new(403)
+        }
         if (-not $global:agentExists) { throw [MockHttpException]::new(404) }
         return [pscustomobject]@{
             instance_identity = @{ principal_id = 'agent-principal' }
@@ -81,6 +100,11 @@ function Reset-Mocks([bool]$exists = $false) {
     $global:calls = [System.Collections.Generic.List[string]]::new()
     $global:agentExists = $exists
     $global:unauthorized = $false
+    $global:forbiddenAttempts = 0
+    $global:servicePrincipal = $false
+    $global:deployerRoleExists = $false
+    $global:assignmentFails = $false
+    $global:serverError = $false
     $global:failedVersion = $false
     $global:invalidResponse = $false
     $global:tasks = [System.Collections.Generic.List[string]]::new()
@@ -130,7 +154,18 @@ try {
     Reset-Mocks
     $global:unauthorized = $true
     Assert-Fails { & $script -AutoVersion } '*403*'
+    if (@($global:calls | Where-Object { $_ -like 'Get *' }).Count -ne 12) { throw 'Expected bounded authorization retries.' }
     if (@($global:calls | Where-Object { $_ -like 'az acr build*' }).Count) { throw 'Built image after an authorization failure.' }
+
+    Reset-Mocks $true
+    $global:forbiddenAttempts = 2
+    & $script -VerifyOnly -Roles intake
+    if (@($global:calls | Where-Object { $_ -like 'Get *' }).Count -ne 3) { throw 'Did not retry authorization propagation.' }
+
+    Reset-Mocks
+    $global:serverError = $true
+    Assert-Fails { & $script -AutoVersion } '*500*'
+    if (@($global:calls | Where-Object { $_ -like 'Get *' }).Count -ne 1) { throw 'Retried an unrelated server error.' }
 
     Reset-Mocks $true
     $global:failedVersion = $true
@@ -149,6 +184,29 @@ try {
     }
 
     $deploy = Join-Path $root 'scripts/deploy.ps1'
+    Reset-Mocks $true
+    $global:servicePrincipal = $true
+    & $deploy -SkipInfra -SkipBuild -SkipSmokeTest -Tag test
+    Assert-Call 'az ad sp show --id app-id --query id -o tsv'
+    Assert-Call 'az role assignment list *deployer-principal*--scope */accounts/account/projects/project --include-inherited --role eadc314b-1a2d-4efa-be10-5d325db5065e*'
+    Assert-Call 'az role assignment create *deployer-principal*--role eadc314b-1a2d-4efa-be10-5d325db5065e --scope */accounts/account/projects/project*'
+
+    Reset-Mocks $true
+    $global:servicePrincipal = $true
+    $global:deployerRoleExists = $true
+    & $deploy -SkipInfra -SkipBuild -SkipSmokeTest -Tag test
+    if (@($global:calls | Where-Object { $_ -like 'az role assignment create *deployer-principal*' }).Count) {
+        throw 'Created a duplicate deployer role assignment.'
+    }
+
+    Reset-Mocks
+    $global:servicePrincipal = $true
+    $global:assignmentFails = $true
+    Assert-Fails { & $deploy -SkipInfra -SkipSmokeTest -Tag test } '*failed with exit code 1*'
+    if (@($global:calls | Where-Object { $_ -like 'az acr build*' }).Count) {
+        throw 'Built images after the deployer role assignment failed.'
+    }
+
     Reset-Mocks
     & $deploy -SkipInfra -SkipSmokeTest -Tag test
     Assert-Call 'az acr build *hosted-agents:*'
@@ -171,7 +229,11 @@ try {
     }
 
     Reset-Mocks
+    $global:servicePrincipal = $true
     & $deploy -SkipInfra -SkipBuild -SkipSmokeTest -Tag test -FoundryAgentPrefix ''
+    if (@($global:calls | Where-Object { $_ -like 'az ad sp show*' -or $_ -like 'az role assignment *deployer-principal*' }).Count) {
+        throw 'Granted hosted-agent permissions when explicitly disabled.'
+    }
     if (@($global:calls | Where-Object { $_ -like 'Post */endpoint/protocols/openai/responses*' }).Count) {
         throw 'Attempted to verify hosted agents when explicitly disabled.'
     }

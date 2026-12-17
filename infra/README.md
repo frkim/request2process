@@ -68,7 +68,10 @@ Deploying creates billable Foundry hosted-agent compute for five agents and an A
 with Azure CLI, have Foundry Project Manager permissions, permission to build images and create role
 assignments, and sufficient hosted-agent and model quota. The script grants the Foundry project's
 system-assigned identity AcrPull on the demo registry, and grants each agent identity access to the Foundry
-account. The GitHub Actions service principal requires the same permissions. See
+account. `deploy.ps1` also grants the signed-in service principal Foundry Project Manager at project scope
+when it does not already have that role; it must be able to look up its service principal in Microsoft Entra ID
+and create that role assignment. Signed-in users must already have Foundry Project Manager at project scope.
+RBAC propagation can take time. The GitHub Actions service principal requires the same permissions. See
 [hosted-agent deployment](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/deploy-hosted-agent)
 and [regional limits](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/limits-quotas-regions).
 

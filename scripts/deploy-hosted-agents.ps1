@@ -71,11 +71,15 @@ function Set-AgentRouting([string]$AgentUrl, $Selector) {
 }
 
 function Get-Agent([string]$AgentUrl) {
-    try {
-        return Invoke-RestMethod -Method Get -Uri $AgentUrl -Headers $headers
-    } catch {
-        if ($_.Exception.Response.StatusCode -ne 404) { throw }
-        return $null
+    for ($attempt = 0; $attempt -lt 12; $attempt++) {
+        try {
+            return Invoke-RestMethod -Method Get -Uri $AgentUrl -Headers $headers
+        } catch {
+            $status = $_.Exception.Response.StatusCode
+            if ($status -eq 404) { return $null }
+            if ($status -ne 403 -or $attempt -eq 11) { throw }
+            Start-Sleep -Seconds 10
+        }
     }
 }
 

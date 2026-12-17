@@ -109,6 +109,24 @@ $acrName = $outputs.acrName
 $loginServer = $outputs.acrLoginServer
 Write-Host "ACR: $loginServer | Foundry: $($outputs.foundryAccountName) | ACA env: $($outputs.acaEnvironmentName)"
 
+if ($FoundryAgentPrefix -and -not $SkipApps) {
+    $accountType = Invoke-Az account show --subscription $SubscriptionId --query user.type -o tsv
+    if ($accountType -eq 'servicePrincipal') {
+        $appId = Invoke-Az account show --subscription $SubscriptionId --query user.name -o tsv
+        $deployerId = Invoke-Az ad sp show --id $appId --query id -o tsv
+        if (-not $deployerId) { throw 'Could not determine the deployment service principal object id.' }
+        $projectId = "/subscriptions/$SubscriptionId/resourceGroups/$ResourceGroup/providers/Microsoft.CognitiveServices/accounts/$($outputs.foundryAccountName)/projects/$($outputs.foundryProjectName)"
+        $projectManagerRole = 'eadc314b-1a2d-4efa-be10-5d325db5065e'
+        $assignment = Invoke-Az role assignment list --subscription $SubscriptionId --assignee-object-id $deployerId `
+            --scope $projectId --include-inherited --role $projectManagerRole --query '[0].id' -o tsv
+        if (-not $assignment) {
+            Write-Step 'Granting the deployment service principal Foundry Project Manager on the project'
+            Invoke-Az role assignment create --subscription $SubscriptionId --assignee-object-id $deployerId `
+                --assignee-principal-type ServicePrincipal --role $projectManagerRole --scope $projectId -o none | Out-Null
+        }
+    }
+}
+
 # --- 3. Images ------------------------------------------------------------------------------------
 if (-not $Tag) {
     $sha = (& git -C $repoRoot rev-parse --short HEAD 2>$null)
