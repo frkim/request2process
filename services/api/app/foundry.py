@@ -1,6 +1,7 @@
-"""Microsoft Foundry: Azure OpenAI chat completions (Entra ID) and Prompt Shields, with circuit breaker.
+"""Microsoft Foundry: hosted agents, Azure OpenAI chat completions (Entra ID) and Prompt Shields.
 
-The demo works fully without Foundry: every caller has a deterministic fallback.
+Model-backed agents run as Foundry hosted agents when their FOUNDRY_*_AGENT setting is set, otherwise they call
+the model in process. The demo works fully without Foundry: every caller has a deterministic fallback.
 """
 from __future__ import annotations
 
@@ -26,6 +27,13 @@ PRICES = {  # EUR per 1M tokens (input, output), treated as EUR
     "gpt-4o-mini": (0.15, 0.60),
     "gpt-4.1-mini": (0.40, 1.60),
     "gpt-5-mini": (0.25, 2.00),
+}
+HOSTED_AGENT_SETTINGS = {
+    "intake": "FOUNDRY_INTAKE_AGENT",
+    "extraction": "FOUNDRY_EXTRACTION_AGENT",
+    "orchestrator": "FOUNDRY_ORCHESTRATOR_AGENT",
+    "assistant": "FOUNDRY_ASSISTANT_AGENT",
+    "communication": "FOUNDRY_COMMUNICATION_AGENT",
 }
 DATA_START = "<<<UNTRUSTED_DATA>>>"
 DATA_END = "<<<END_UNTRUSTED_DATA>>>"
@@ -65,6 +73,8 @@ class Foundry:
         self.cs_connected = False
         self.last_probe: Optional[float] = None
         self.last_error: Optional[str] = None
+        self.hosted_failures: dict[str, int] = {}
+        self.hosted_open_until: dict[str, float] = {}
 
     # ----- configuration -------------------------------------------------
     @property
@@ -195,46 +205,94 @@ class Foundry:
         return LLMResult(ok=True, text=text, model=model, tier=tier, cost_eur=self._cost(model, tin, tout),
                          tokens_in=tin, tokens_out=tout)
 
-    async def hosted_classification(self, subject: str, body: str, correlation_id: str,
-                                    schema: Type[BaseModel]) -> LLMResult:
+    # ----- Foundry hosted agents ------------------------------------------------
+    @staticmethod
+    def hosted_agent(role: str) -> str:
+        """Name of the Foundry hosted agent serving this role; empty means in-process model calls."""
+        return getattr(config, HOSTED_AGENT_SETTINGS[role]) or ""
+
+    def agent_available(self, role: str) -> bool:
+        if self.hosted_agent(role):
+            return store.settings.llm_enabled and time.monotonic() >= self.hosted_open_until.get(role, 0.0)
+        return self.available()
+
+    def _hosted_failure(self, role: str, err: str) -> None:
+        self.hosted_failures[role] = self.hosted_failures.get(role, 0) + 1
+        self.last_error = err[:300]
+        if self.hosted_failures[role] >= 3:
+            self.hosted_open_until[role] = time.monotonic() + 60
+            log.warning("Hosted %s agent circuit open for 60 s after %s failures: %s", role,
+                        self.hosted_failures[role], err)
+
+    async def agent_json(self, role: str, task: str, payload: dict, correlation_id: str, schema: Type[BaseModel], *,
+                         tier: str, system: str, user: str, max_tokens: int) -> LLMResult:
+        if self.hosted_agent(role):
+            return await self.hosted(role, task, payload, correlation_id, tier, schema)
+        return await self.chat_json(tier, system, user, schema, max_tokens=max_tokens)
+
+    async def agent_text(self, role: str, task: str, payload: dict, correlation_id: str, *,
+                         tier: str, system: str, user: str, max_tokens: int) -> LLMResult:
+        if self.hosted_agent(role):
+            return await self.hosted(role, task, payload, correlation_id, tier)
+        return await self.chat_text(tier, system, user, max_tokens=max_tokens)
+
+    async def hosted(self, role: str, task: str, payload: dict, correlation_id: str, tier: str,
+                     schema: Optional[Type[BaseModel]] = None) -> LLMResult:
+        """Invokes a Foundry hosted agent over the Responses protocol; the API validates its output."""
         if not store.settings.llm_enabled:
             return LLMResult(ok=False, error="llm-disabled")
-        if not config.FOUNDRY_PROJECT_ENDPOINT or not config.FOUNDRY_INTAKE_AGENT:
-            log.error("Hosted intake agent is configured without a Foundry project endpoint or agent name")
+        if time.monotonic() < self.hosted_open_until.get(role, 0.0):
+            return LLMResult(ok=False, error="circuit-open")
+        agent = self.hosted_agent(role)
+        if not config.FOUNDRY_PROJECT_ENDPOINT or not agent:
+            log.error("Hosted %s agent is configured without a Foundry project endpoint or agent name", role)
             return LLMResult(ok=False, error="hosted-agent-not-configured")
         import httpx
         from azure.core.exceptions import AzureError
-        if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", correlation_id):
+        if not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", correlation_id or ""):
             correlation_id = f"corr-{uuid.uuid4().hex}"
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", config.FOUNDRY_INTAKE_AGENT):
-            log.error("Invalid hosted intake agent name")
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", agent):
+            log.error("Invalid hosted %s agent name", role)
             return LLMResult(ok=False, error="invalid-hosted-agent-name")
         try:
             token = await self._get_credential().get_token(PROJECT_SCOPE)
-            url = (f"{config.FOUNDRY_PROJECT_ENDPOINT.rstrip('/')}/agents/"
-                   f"{config.FOUNDRY_INTAKE_AGENT}/endpoint/protocols/openai/responses")
-            payload = json.dumps({"subject": subject, "body": body, "correlationId": correlation_id})
-            async with httpx.AsyncClient(timeout=60.0) as http:
-                response = await http.post(url, params={"api-version": "v1"},
-                                           headers={"Authorization": f"Bearer {token.token}",
-                                                    "X-Correlation-Id": correlation_id},
-                                           json={"input": payload, "store": False})
-                response.raise_for_status()
-                result = response.json()
+            url = f"{config.FOUNDRY_PROJECT_ENDPOINT.rstrip('/')}/agents/{agent}/endpoint/protocols/openai/responses"
+            request = json.dumps({"task": task, "correlationId": correlation_id, "input": payload}, default=str)
+            try:
+                async with httpx.AsyncClient(timeout=30.0) as http:
+                    response = await http.post(url, params={"api-version": "v1"},
+                                               headers={"Authorization": f"Bearer {token.token}",
+                                                        "X-Correlation-Id": correlation_id},
+                                               json={"input": request, "store": False})
+                    response.raise_for_status()
+                    result = response.json()
+            except httpx.HTTPError as exc:
+                self._hosted_failure(role, f"{type(exc).__name__}: {exc}")
+                raise
+            self.hosted_failures[role] = 0
             texts = [part["text"] for item in result.get("output", []) if item.get("type") == "message"
                      for part in item.get("content", []) if part.get("type") == "output_text"]
             if len(texts) != 1:
                 raise ValueError("hosted agent did not return exactly one output text")
             envelope = json.loads(texts[0])
-            data = schema.model_validate(envelope["classification"])
+            if envelope["task"] != task:
+                raise ValueError("hosted agent answered another task")
             model = envelope["model"]
             tin, tout = int(envelope["tokensIn"]), int(envelope["tokensOut"])
             if not isinstance(model, str) or tin < 0 or tout < 0:
                 raise ValueError("invalid hosted agent usage")
-            return LLMResult(ok=True, data=data, model=model, tier="small", tokens_in=tin, tokens_out=tout,
-                             cost_eur=self._cost(model, tin, tout))
+            output = envelope["output"]
+            data, text = None, ""
+            if schema is not None:
+                data = schema.model_validate(output)
+            elif isinstance(output, str):
+                text = output
+            else:
+                raise ValueError("hosted agent returned a non-text output")
+            return LLMResult(ok=True, data=data, text=text, model=model, tier=tier, tokens_in=tin, tokens_out=tout,
+                             cost_eur=self._cost(model, tin, tout), extra={"hostedAgent": agent})
         except (AzureError, httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError) as exc:
-            log.warning("Hosted intake classification failed; using keyword rules: %s", exc)
+            log.warning("Hosted %s agent call failed; using the deterministic fallback: %s", role, exc)
             return LLMResult(ok=False, error=f"hosted-agent: {type(exc).__name__}")
 
     # ----- Prompt Shields ------------------------------------------------------

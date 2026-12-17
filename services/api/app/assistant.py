@@ -111,21 +111,23 @@ async def _deterministic(question: str, lang: str) -> tuple[str, list[dict]]:
     return ans, refs
 
 
-async def ask(question: str, language: str = "fr") -> dict:
+async def ask(question: str, language: str = "fr", correlation_id: str = "") -> dict:
     lang = language if language in ("fr", "en") else "fr"
     det, refs = await _deterministic(question, lang)
-    if foundry.available():
+    if foundry.agent_available("assistant"):
         snapshot = {"computedAnswer": det, "kpis": {k: v for k, v in kpis().items() if k != "throughput"},
                     "requests": _snapshot()}
-        res = await foundry.chat_text(
-            "standard", f"You are the business assistant of an order management control tower. Answer the employee's "
+        res = await foundry.agent_text(
+            "assistant", "ask", {"snapshot": json.loads(json.dumps(snapshot, default=str)), "question": question[:500],
+                                 "language": lang}, correlation_id, tier="standard",
+            system=f"You are the business assistant of an order management control tower. Answer the employee's "
                         f"question in {'French' if lang == 'fr' else 'English'}, in concise markdown, using ONLY the JSON "
                         "snapshot provided. 'computedAnswer' was computed by the control tower from the complete data: "
                         "treat its facts (counts, request ids, values, reasons) as authoritative, keep all of them, and "
                         "only improve the wording or add context from 'requests'. Cite request ids in bold "
                         "(e.g. **REQ-2026-000123**). If neither contains the answer, say so.",
-            "Snapshot:\n" + wrap(json.dumps(snapshot, ensure_ascii=False, default=str)[:24000]) + "\n\nQuestion:\n" + wrap(question[:500]),
-            max_tokens=600)
+            user="Snapshot:\n" + wrap(json.dumps(snapshot, ensure_ascii=False, default=str)[:24000])
+            + "\n\nQuestion:\n" + wrap(question[:500]), max_tokens=600)
         if res.ok and res.text.strip():
             ids = sorted(set(re.findall(r"REQ-\d{4}-\d{6}", res.text)))
             refs2 = [{"requestId": i, "label": store.requests[i].subject} for i in ids if i in store.requests]

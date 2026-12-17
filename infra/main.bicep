@@ -32,8 +32,8 @@ param modelSmall string = 'gpt-5-mini'
 param modelStandard string = 'gpt-5-mini'
 param modelReasoning string = 'gpt-5-mini'
 
-@description('Optional Foundry hosted intake agent name; empty uses the in-process classifier.')
-param foundryIntakeAgent string = ''
+@description('Prefix of the Foundry hosted agents (<prefix>-intake, -extraction, -orchestrator, -assistant, -communication); empty keeps model calls in process.')
+param foundryAgentPrefix string = ''
 
 var suffix = take(uniqueString(resourceGroup().id), 8)
 var tags = {
@@ -148,7 +148,11 @@ module apiApp 'modules/container-app.bicep' = if (deployApps) {
       { name: 'FOUNDRY_OPENAI_ENDPOINT', value: foundry.outputs.openAiEndpoint }
       { name: 'FOUNDRY_ENDPOINT', value: foundry.outputs.cognitiveServicesEndpoint }
       { name: 'FOUNDRY_PROJECT_ENDPOINT', value: foundry.outputs.projectEndpoint }
-      { name: 'FOUNDRY_INTAKE_AGENT', value: foundryIntakeAgent }
+      { name: 'FOUNDRY_INTAKE_AGENT', value: empty(foundryAgentPrefix) ? '' : '${foundryAgentPrefix}-intake' }
+      { name: 'FOUNDRY_EXTRACTION_AGENT', value: empty(foundryAgentPrefix) ? '' : '${foundryAgentPrefix}-extraction' }
+      { name: 'FOUNDRY_ORCHESTRATOR_AGENT', value: empty(foundryAgentPrefix) ? '' : '${foundryAgentPrefix}-orchestrator' }
+      { name: 'FOUNDRY_ASSISTANT_AGENT', value: empty(foundryAgentPrefix) ? '' : '${foundryAgentPrefix}-assistant' }
+      { name: 'FOUNDRY_COMMUNICATION_AGENT', value: empty(foundryAgentPrefix) ? '' : '${foundryAgentPrefix}-communication' }
       { name: 'MODEL_SMALL', value: modelSmall }
       { name: 'MODEL_STANDARD', value: modelStandard }
       { name: 'MODEL_REASONING', value: modelReasoning }

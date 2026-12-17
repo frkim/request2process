@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
-import { Activity, Bot, Brain, Coins, Gauge, ShieldCheck, Siren, Wrench } from 'lucide-react'
+import { Activity, Bot, Brain, Cloud, Coins, Gauge, ShieldCheck, Siren, Wrench } from 'lucide-react'
 import { endpoints } from '../api/endpoints'
 import type { AgentInfo } from '../api/types'
 import { useT, useLang } from '../i18n'
@@ -36,6 +36,7 @@ function AgentCard({ a, now }: { a: AgentInfo; now: number }) {
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <Chip tone={a.modelTier === 'reasoning' ? 'waiting' : a.modelTier === 'rules' ? 'neutral' : 'accent'}><Brain className="size-3" />{a.modelTier}</Chip>
         {a.model && <Chip tone="neutral" className="font-mono">{a.model}</Chip>}
+        {a.hostedAgent && <Chip tone="accent" className="font-mono" title="Microsoft Foundry hosted agent"><Cloud className="size-3" />{a.hostedAgent}</Chip>}
         <Chip tone={AUTONOMY_TONE[a.autonomy]}><ShieldCheck className="size-3" />{humanize(a.autonomy)}</Chip>
         <span className="ml-auto font-mono text-[10px] text-subtle">v{a.manifestVersion}</span>
       </div>

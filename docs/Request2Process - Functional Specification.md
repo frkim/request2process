@@ -165,7 +165,7 @@ For future customer discovery, the seven adaptation axes are process pattern, bu
 
 ## 8. Agent and workflow responsibilities
 
-These are logical roles, not independently deployed services. Foundry supplies AI assistance; the in-process workflow controls when it is called and what can happen next.
+These are logical roles. In the hosted demo, the model-backed roles (qualification, extraction, proposal explanation, approver assistance and communication drafting) run as Microsoft Foundry hosted agents without business tools; the rule-based roles and all writes stay in the app's workflow, which controls when an agent is called and what can happen next.
 
 | **Responsibility** | **Owner** | **Output** |
 |----|----|----|

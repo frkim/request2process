@@ -256,9 +256,11 @@ EXTRACT_SYSTEM = (
 )
 
 
-async def extract_llm(body: str, attachments_text: str):
+async def extract_llm(body: str, attachments_text: str, correlation_id: str = ""):
     user = "Extract the order lines.\n" + wrap(f"{body[:6000]}\n\n{attachments_text[:8000]}")
-    return await foundry.chat_json("standard", EXTRACT_SYSTEM, user, ExtractionOut, max_tokens=1500)
+    return await foundry.agent_json("extraction", "extract", {"body": body[:6000], "attachments": attachments_text[:8000]},
+                                    correlation_id, ExtractionOut, tier="standard", system=EXTRACT_SYSTEM, user=user,
+                                    max_tokens=1500)
 
 
 # ----- step implementation --------------------------------------------------------------------------
@@ -401,7 +403,7 @@ async def run(req, st) -> dict:
     method = "deterministic parser"
     raw = merge_answers(raw)
     if not raw:
-        llm = await extract_llm(msg.body, "\n".join(a.text for a in msg.attachments))
+        llm = await extract_llm(msg.body, "\n".join(a.text for a in msg.attachments), req.correlation_id)
         if llm.ok:
             st.model, st.model_tier = llm.model, "standard"
             st.cost_eur += llm.cost_eur

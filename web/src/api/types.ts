@@ -100,6 +100,7 @@ export interface Kpis {
 }
 
 export interface AgentInfo { id: string; name: string; role: string; modelTier: ModelTier; model: string|null;
+  hostedAgent: string|null;   // Foundry hosted agent serving the model calls; null = runs in the API
   autonomy: 'read_only'|'propose_only'|'write'; tools: string[]; manifestVersion: string;
   calls: number; errors: number; errorRate: number; avgLatencyMs: number; p95LatencyMs: number; escalations: number;
   costEur: number; health: 'healthy'|'degraded'|'down'; lastActiveAt: string|null; }

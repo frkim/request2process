@@ -6,7 +6,7 @@ import statistics
 from typing import Optional
 
 from . import config
-from .agents.registry import AGENTS, AGENT_BY_ID, agent_model
+from .agents.registry import AGENTS, AGENT_BY_ID, agent_model, hosted_agent
 from .models import Alert, Request, Settings, ThreadMessage, TERMINAL_STATES
 from .util import now_iso, parse_iso, utcnow
 
@@ -56,7 +56,7 @@ class AgentMetrics:
             p95 = s[min(len(s) - 1, int(round(0.95 * (len(s) - 1))))]
         return {
             "id": a["id"], "name": a["name"], "role": a["role"], "modelTier": a["modelTier"],
-            "model": agent_model(agent_id), "autonomy": a["autonomy"], "tools": a["tools"],
+            "model": agent_model(agent_id), "hostedAgent": hosted_agent(agent_id), "autonomy": a["autonomy"], "tools": a["tools"],
             "manifestVersion": a["manifestVersion"], "calls": self.calls, "errors": self.errors,
             "errorRate": round(self.errors / self.calls, 4) if self.calls else 0.0,
             "avgLatencyMs": round(statistics.fmean(lat), 1) if lat else 0.0, "p95LatencyMs": round(p95, 1),
