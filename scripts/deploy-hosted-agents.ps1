@@ -174,7 +174,7 @@ foreach ($role in $Roles) {
             if (-not $agentPrincipalId) { Start-Sleep -Seconds 5 }
         }
         if (-not $agentPrincipalId) { throw "Hosted agent '$name' has no instance identity." }
-        foreach ($roleName in @('Azure AI User', 'Cognitive Services OpenAI User')) {
+        foreach ($roleName in @('53ca6127-db72-4b80-b1b0-d745d6d5456d', 'Cognitive Services OpenAI User')) {
             $assignment = Invoke-Az role assignment list --subscription $SubscriptionId --assignee-object-id $agentPrincipalId `
                 --scope $accountId --role $roleName --query '[0].id' -o tsv
             if (-not $assignment) {

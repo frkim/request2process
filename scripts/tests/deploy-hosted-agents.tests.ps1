@@ -130,6 +130,8 @@ try {
     & $script -AutoVersion
     Assert-Call 'az rest *--method post*agents?api-version=v1*'
     Assert-Call 'az role assignment create *agent-principal*'
+    Assert-Call 'az role assignment list *agent-principal*--role 53ca6127-db72-4b80-b1b0-d745d6d5456d*'
+    Assert-Call 'az role assignment create *agent-principal*--role 53ca6127-db72-4b80-b1b0-d745d6d5456d*'
     Assert-Call 'az rest *--method patch*'
     Assert-Call 'Post */endpoint/protocols/openai/responses?api-version=v1'
     if (@($global:calls | Where-Object { $_ -like 'az acr build*hosted-agents:*' }).Count -ne 1) { throw 'Expected one shared image build.' }
